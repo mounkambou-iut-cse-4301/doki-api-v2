@@ -425,6 +425,24 @@ describe('Doki API (integration)', () => {
       expect(res.body).toHaveProperty('openapi');
     });
 
+    it.each(['/ordonances'])(
+      'documents 401 and the blocked-account 403 on %s',
+      async (path) => {
+        const res = await request(app.getHttpServer())
+          .get('/api-docs-json')
+          .auth(user, pass)
+          .expect(200);
+        const responses = res.body.paths[path].get.responses;
+        expect(responses['401']).toBeDefined();
+        expect(
+          responses['403'].content['application/json'].schema.example,
+        ).toEqual({
+          message: 'Votre compte est bloqué.',
+          messageE: 'Your account is blocked.',
+        });
+      },
+    );
+
     it('documents the "not your hospital" 403 on hospital routes', async () => {
       const res = await request(app.getHttpServer())
         .get('/api-docs-json')
@@ -803,7 +821,6 @@ describe('Doki API (integration)', () => {
     // Routes appelées sans preuve qu'un token est envoyé : elles restent ouvertes
     // tant que logs/route-audit ne montre pas le contraire (voir AGENTS.md).
     it.each([
-      ['get', '/ordonances'],
       ['get', '/suivis'],
       ['get', '/cas-difficiles'],
       ['get', '/messageries/conversations'],
@@ -1294,6 +1311,59 @@ describe('Doki API (integration)', () => {
         expect([401, 403]).not.toContain(res.status);
       }
     });
+  });
+
+  describe('données médicales : JWT obligatoire', () => {
+    const protectedRoutes = [
+      ['post', '/ordonances'],
+      ['get', '/ordonances'],
+      ['get', '/ordonances/1'],
+      ['patch', '/ordonances/1'],
+      ['delete', '/ordonances/1'],
+    ] as const;
+
+    it.each(protectedRoutes)(
+      '%s %s: 401 without a token',
+      async (method, path) => {
+        await request(app.getHttpServer())[method](path).send({}).expect(401);
+      },
+    );
+
+    it.each(protectedRoutes)(
+      '%s %s: 403 for a blocked account',
+      async (method, path) => {
+        prismaMock.user.findUnique.mockResolvedValue({
+          ...activeUser,
+          isBlock: true,
+        });
+        const res = await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.MEDECIN))
+          .send({})
+          .expect(403);
+        expect(res.body).toEqual({
+          message: 'Votre compte est bloqué.',
+          messageE: 'Your account is blocked.',
+        });
+      },
+    );
+
+    it.each(protectedRoutes)(
+      '%s %s: a patient or a médecin with a valid token gets through, even unverified',
+      async (method, path) => {
+        prismaMock.user.findUnique.mockResolvedValue({
+          ...activeUser,
+          isVerified: false,
+        });
+        for (const type of [UserType.PATIENT, UserType.MEDECIN]) {
+          const res = await request(app.getHttpServer())
+            [method](path)
+            .set('Authorization', bearer(type))
+            .send({});
+          expect([401, 403]).not.toContain(res.status);
+        }
+      },
+    );
   });
 
   describe('guarded routes', () => {

@@ -1,3 +1,4 @@
+import { Authenticated } from 'src/auth/decorators/authenticated.decorator';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import { OrdonancesService } from './ordonances.service';
@@ -10,7 +11,8 @@ import { OrdonanceTreatmentDto } from './dto/ordonance-treatment.dto';
 import { createOrdonnanceDescription, ordonnanceExamples } from './ordonances.swagger';
 
  @ApiBearerAuth('JWT-auth')
-  // @UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+// JWT obligatoire, compte bloqué refusé (403)
+@Authenticated()
 @ApiTags('ordonances')
 @Controller('ordonances')
 export class OrdonancesController {

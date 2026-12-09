@@ -1,3 +1,5 @@
+import { NotBlockedGuard } from 'src/auth/guards/not-blocked.guard';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { OrdonancesController } from './ordonances.controller';
 import { OrdonancesService } from './ordonances.service';
@@ -11,7 +13,12 @@ describe('OrdonancesController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OrdonancesController],
       providers: [{ provide: OrdonancesService, useValue: svc }],
-    }).compile();
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(NotBlockedGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     controller = module.get(OrdonancesController);
   });
 

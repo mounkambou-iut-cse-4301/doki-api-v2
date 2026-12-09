@@ -1,3 +1,5 @@
+import { NotBlockedGuard } from 'src/auth/guards/not-blocked.guard';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -74,7 +76,12 @@ describe('Prescription delivery and automatic follow-up HTTP simulation', () => 
         SuivisService,
         { provide: PrismaService, useValue: prisma },
       ],
-    }).compile();
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(NotBlockedGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = module.createNestApplication();
     app.useLogger(false);
     app.useGlobalPipes(

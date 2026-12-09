@@ -5,6 +5,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { timingSafeEqual } from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
+import { routeAuditMiddleware } from './observability/route-audit';
 
 export const SWAGGER_PATH = 'api-docs';
 
@@ -56,6 +57,9 @@ export function swaggerBasicAuth(
 }
 
 export function setupApp(app: INestApplication): void {
+  // Journal d'observation des routes (actif si ROUTE_AUDIT_ENABLED=true)
+  app.use(routeAuditMiddleware());
+
   // Validation globale
   app.useGlobalPipes(
     new ValidationPipe({

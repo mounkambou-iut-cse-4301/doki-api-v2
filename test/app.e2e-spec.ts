@@ -5,6 +5,9 @@ import { App } from 'supertest/types';
 import * as bcrypt from 'bcryptjs';
 import { AppModule } from './../src/app.module';
 import { setupApp } from './../src/app.setup';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { UserType } from 'generated/prisma';
 
@@ -268,6 +271,45 @@ describe('Doki API (integration)', () => {
         });
       },
     );
+  });
+
+  describe('route audit (observation, ROUTE_AUDIT_ENABLED)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'route-audit-'));
+
+    afterAll(() => {
+      delete process.env.ROUTE_AUDIT_ENABLED;
+      delete process.env.ROUTE_AUDIT_DIR;
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('logs the route pattern without changing the response', async () => {
+      process.env.ROUTE_AUDIT_ENABLED = 'true';
+      process.env.ROUTE_AUDIT_DIR = dir;
+      prismaMock.speciality.findUnique.mockResolvedValue(null);
+
+      await request(app.getHttpServer())
+        .get('/specialities/999')
+        .set('User-Agent', 'okhttp/4.9.2')
+        .expect(404);
+
+      let lines: string[] = [];
+      for (let i = 0; i < 20 && lines.length === 0; i++) {
+        await new Promise((r) => setTimeout(r, 25));
+        const files = readdirSync(dir);
+        if (files.length) {
+          lines = readFileSync(join(dir, files[0]), 'utf8').trim().split('\n');
+        }
+      }
+      const entry = JSON.parse(lines[lines.length - 1]);
+      expect(entry).toMatchObject({
+        method: 'GET',
+        route: '/specialities/:id',
+        status: 404,
+        auth: 'none',
+        client: 'other',
+        idCheck: 'n/a',
+      });
+    });
   });
 
   describe('guarded routes', () => {

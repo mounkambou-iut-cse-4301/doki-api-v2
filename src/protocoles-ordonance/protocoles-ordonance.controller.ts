@@ -1,4 +1,5 @@
 // src/protocoles-ordonance/protocoles-ordonance.controller.ts
+import { Authenticated } from 'src/auth/decorators/authenticated.decorator';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiResponse, ApiTags, getSchemaPath } from '@nestjs/swagger';
 import { ProtocolesOrdonanceService } from './protocoles-ordonance.service';
@@ -13,7 +14,8 @@ import { CreateMedicamentDto } from './dto/create-medicament.dto';
 import { protocoleExample } from 'src/ordonances/ordonances.swagger';
 
 @ApiBearerAuth('JWT-auth')
-// @UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+// JWT obligatoire, compte bloqué refusé (403)
+@Authenticated()
 @ApiTags('protocoles-ordonance')
 @Controller('protocoles-ordonance')
 export class ProtocolesOrdonanceController {

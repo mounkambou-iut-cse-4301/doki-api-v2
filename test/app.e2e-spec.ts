@@ -425,23 +425,25 @@ describe('Doki API (integration)', () => {
       expect(res.body).toHaveProperty('openapi');
     });
 
-    it.each(['/ordonances', '/suivis', '/messageries/conversations'])(
-      'documents 401 and the blocked-account 403 on %s',
-      async (path) => {
-        const res = await request(app.getHttpServer())
-          .get('/api-docs-json')
-          .auth(user, pass)
-          .expect(200);
-        const responses = res.body.paths[path].get.responses;
-        expect(responses['401']).toBeDefined();
-        expect(
-          responses['403'].content['application/json'].schema.example,
-        ).toEqual({
-          message: 'Votre compte est bloqué.',
-          messageE: 'Your account is blocked.',
-        });
-      },
-    );
+    it.each([
+      '/ordonances',
+      '/suivis',
+      '/messageries/conversations',
+      '/protocoles-ordonance',
+    ])('documents 401 and the blocked-account 403 on %s', async (path) => {
+      const res = await request(app.getHttpServer())
+        .get('/api-docs-json')
+        .auth(user, pass)
+        .expect(200);
+      const responses = res.body.paths[path].get.responses;
+      expect(responses['401']).toBeDefined();
+      expect(
+        responses['403'].content['application/json'].schema.example,
+      ).toEqual({
+        message: 'Votre compte est bloqué.',
+        messageE: 'Your account is blocked.',
+      });
+    });
 
     it('documents the "not your hospital" 403 on hospital routes', async () => {
       const res = await request(app.getHttpServer())
@@ -1335,6 +1337,15 @@ describe('Doki API (integration)', () => {
       ['get', '/messageries/fiches/responses/by-conversation/1/fiches/1'],
       ['get', '/messageries/fiches/summary-mistidracs/by-conversation/1'],
       ['post', '/messageries/explain-question'],
+      ['post', '/protocoles-ordonance/medicaments'],
+      ['get', '/protocoles-ordonance/medicaments'],
+      ['get', '/protocoles-ordonance/medicaments/1'],
+      ['patch', '/protocoles-ordonance/medicaments/1'],
+      ['delete', '/protocoles-ordonance/medicaments/1'],
+      ['post', '/protocoles-ordonance'],
+      ['get', '/protocoles-ordonance'],
+      ['get', '/protocoles-ordonance/1'],
+      ['patch', '/protocoles-ordonance/1'],
     ] as const;
 
     it.each(protectedRoutes)(

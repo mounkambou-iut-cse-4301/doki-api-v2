@@ -29,7 +29,9 @@ export class EmailService {
       auth: { user, pass },
       tls: {
         servername: 'smtp.gmail.com',
-        rejectUnauthorized: false,
+        // Certificat du serveur SMTP vérifié (codes OTP envoyés par email).
+        // Repli d'urgence uniquement : SMTP_ALLOW_INVALID_CERT=true
+        rejectUnauthorized: this.config.get<string>('SMTP_ALLOW_INVALID_CERT') !== 'true',
       },
     });
 

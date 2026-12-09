@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 
 
 import {
@@ -272,8 +273,8 @@ export class PublicitesService {
       } catch (error) {
         console.error(`❌ Erreur détaillée média ${i + 1}:`, error);
         throw new BadRequestException({
-          message: `Erreur lors du téléversement du média ${i + 1}: ${error.message}`,
-          messageE: `Error uploading media ${i + 1}: ${error.message}`,
+          message: `Erreur lors du téléversement du média ${i + 1}: ${errorDetail(error)}`,
+          messageE: `Error uploading media ${i + 1}: ${errorDetail(error, 'en')}`,
         });
       }
     }

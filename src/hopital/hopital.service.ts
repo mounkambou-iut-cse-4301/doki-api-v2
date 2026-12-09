@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 
 // import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 // import { PrismaService } from '../prisma/prisma.service';
@@ -926,10 +927,9 @@ export class HopitalService {
         `hopitals/profiles/${hospitalName.replace(/\s/g, '_')}`,
       );
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
       throw new BadRequestException({
-        message: `Erreur lors de l'upload du profil: ${errorMessage}`,
-        messageE: `Error uploading profile: ${errorMessage}`,
+        message: `Erreur lors de l'upload du profil: ${errorDetail(error)}`,
+        messageE: `Error uploading profile: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -951,10 +951,9 @@ export class HopitalService {
         `hopitals/documents/${hospitalName.replace(/\s/g, '_')}`,
       );
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
       throw new BadRequestException({
-        message: `Erreur lors de l'upload du document: ${errorMessage}`,
-        messageE: `Error uploading document: ${errorMessage}`,
+        message: `Erreur lors de l'upload du document: ${errorDetail(error)}`,
+        messageE: `Error uploading document: ${errorDetail(error, 'en')}`,
       });
     }
   }

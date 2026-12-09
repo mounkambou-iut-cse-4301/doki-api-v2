@@ -831,6 +831,37 @@ describe('Doki API (integration)', () => {
     });
   });
 
+  describe('internal errors are not leaked (phase 5)', () => {
+    it('hides a Prisma error behind a generic message, same status and keys', async () => {
+      prismaMock.speciality.findUnique.mockRejectedValue(
+        new Error(
+          'Invalid `prisma.speciality.findUnique()` invocation: host db.interne:3306',
+        ),
+      );
+
+      const res = await request(app.getHttpServer())
+        .get('/specialities/5')
+        .expect(400);
+
+      expect(res.body).toEqual({
+        message: 'Erreur lors de la récupération : erreur interne',
+        messageE: 'Error while fetching: internal error',
+      });
+      expect(JSON.stringify(res.body)).not.toContain('prisma');
+    });
+
+    it('keeps intentional messages exactly as before (404)', async () => {
+      prismaMock.speciality.findUnique.mockResolvedValue(null);
+      const res = await request(app.getHttpServer())
+        .get('/specialities/5')
+        .expect(404);
+      expect(res.body).toEqual({
+        message: "Spécialité d'ID 5 introuvable.",
+        messageE: 'Speciality with ID 5 not found.',
+      });
+    });
+  });
+
   describe('guarded routes', () => {
     it('rejects PATCH /auth/change-password without a JWT (401)', async () => {
       await request(app.getHttpServer())

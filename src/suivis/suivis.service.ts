@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateSuiviDto } from './dto/create-suivi.dto';
@@ -65,8 +66,8 @@ export class SuivisService {
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
       throw new BadRequestException({
-        message: `Erreur récupération : ${error.message}`,
-        messageE: `Fetch error: ${error.message}`,
+        message: `Erreur récupération : ${errorDetail(error)}`,
+        messageE: `Fetch error: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -251,8 +252,8 @@ export class SuivisService {
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       throw new BadRequestException({
-        message: `Erreur mise à jour : ${error.message}`,
-        messageE: `Update error: ${error.message}`,
+        message: `Erreur mise à jour : ${errorDetail(error)}`,
+        messageE: `Update error: ${errorDetail(error, 'en')}`,
       });
     }
   }

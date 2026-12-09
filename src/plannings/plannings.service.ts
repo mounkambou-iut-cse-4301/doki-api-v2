@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 // src/planning/plannings.service.ts
 import { 
   BadRequestException, 
@@ -950,10 +951,7 @@ async createOrUpdate(dto: CreatePlanningDto) {
       messageE:
         'An error occurred while saving the planning. No changes were saved.',
 
-      error:
-        error instanceof Error
-          ? error.message
-          : String(error),
+      error: errorDetail(error),
     });
   }
 

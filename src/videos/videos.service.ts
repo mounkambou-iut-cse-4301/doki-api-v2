@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateVideoDto } from './dto/create-video.dto';
@@ -68,8 +69,8 @@ export class VideosService {
     } catch (error: any) {
       if (error instanceof NotFoundException) throw error;
       throw new BadRequestException({
-        message: `Erreur lors de la création : ${error.message}`,
-        messageE: `Error while creating: ${error.message}`,
+        message: `Erreur lors de la création : ${errorDetail(error)}`,
+        messageE: `Error while creating: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -135,8 +136,8 @@ export class VideosService {
     } catch (error: any) {
       if (error instanceof NotFoundException) throw error;
       throw new BadRequestException({
-        message: `Erreur lors de la mise à jour : ${error.message}`,
-        messageE: `Error while updating: ${error.message}`,
+        message: `Erreur lors de la mise à jour : ${errorDetail(error)}`,
+        messageE: `Error while updating: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -196,8 +197,8 @@ export class VideosService {
     } catch (error: any) {
       if (error instanceof BadRequestException) throw error;
       throw new BadRequestException({
-        message: `Erreur lors de la récupération : ${error.message}`,
-        messageE: `Error while fetching: ${error.message}`,
+        message: `Erreur lors de la récupération : ${errorDetail(error)}`,
+        messageE: `Error while fetching: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -226,8 +227,8 @@ export class VideosService {
     } catch (error: any) {
       if (error instanceof NotFoundException) throw error;
       throw new BadRequestException({
-        message: `Erreur lors de la récupération : ${error.message}`,
-        messageE: `Error while fetching: ${error.message}`,
+        message: `Erreur lors de la récupération : ${errorDetail(error)}`,
+        messageE: `Error while fetching: ${errorDetail(error, 'en')}`,
       });
     }
   }

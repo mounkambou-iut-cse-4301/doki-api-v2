@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 // import {
 //   BadRequestException,
 //   ForbiddenException,
@@ -979,8 +980,8 @@ export class CandidatureService {
       );
     } catch (error) {
       throw new BadRequestException({
-        message: `Erreur lors de l'upload du fichier: ${error.message}`,
-        messageE: `Error uploading file: ${error.message}`,
+        message: `Erreur lors de l'upload du fichier: ${errorDetail(error)}`,
+        messageE: `Error uploading file: ${errorDetail(error, 'en')}`,
       });
     }
   }

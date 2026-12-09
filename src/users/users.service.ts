@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import { isSuperAdminRoleName, isSuperAdminUser, SUPER_ADMIN_ROLE_NAMES } from 'src/auth/super-admin';
 
 import {
@@ -106,8 +107,8 @@ export class UsersService {
     );
   } catch (error) {
     throw new BadRequestException({
-      message: `Erreur lors de l'upload du document: ${error.message}`,
-      messageE: `Error uploading document: ${error.message}`,
+      message: `Erreur lors de l'upload du document: ${errorDetail(error)}`,
+      messageE: `Error uploading document: ${errorDetail(error, 'en')}`,
     });
   }
 }
@@ -131,8 +132,8 @@ export class UsersService {
     } catch (error) {
       if (error instanceof ConflictException) throw error;
       throw new BadRequestException({
-        message: `Erreur création patient : ${error.message}`,
-        messageE: `Error creating patient: ${error.message}`,
+        message: `Erreur création patient : ${errorDetail(error)}`,
+        messageE: `Error creating patient: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -176,8 +177,8 @@ async signupMedecin(dto: CreateMedecinDto) {
     }
 
     throw new BadRequestException({
-      message: `Erreur création médecin : ${error.message}`,
-      messageE: `Error creating doctor: ${error.message}`,
+      message: `Erreur création médecin : ${errorDetail(error)}`,
+      messageE: `Error creating doctor: ${errorDetail(error, 'en')}`,
     });
   }
 }
@@ -218,8 +219,8 @@ async signupMedecin(dto: CreateMedecinDto) {
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof ConflictException) throw error;
       throw new BadRequestException({
-        message: `Erreur mise à jour patient : ${error.message}`,
-        messageE: `Error updating patient: ${error.message}`,
+        message: `Erreur mise à jour patient : ${errorDetail(error)}`,
+        messageE: `Error updating patient: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -684,11 +685,9 @@ async findAll(query: QueryUserDto) {
   } catch (error) {
     if (error instanceof BadRequestException) throw error;
 
-    const message = error instanceof Error ? error.message : String(error);
-
     throw new BadRequestException({
-      message: `Erreur récupération : ${message}`,
-      messageE: `Error fetching users: ${message}`,
+      message: `Erreur récupération : ${errorDetail(error)}`,
+      messageE: `Error fetching users: ${errorDetail(error, 'en')}`,
     });
   }
 }
@@ -804,8 +803,8 @@ async findOne(id: number) {
   } catch (error) {
     if (error instanceof NotFoundException) throw error;
     throw new BadRequestException({
-      message: `Erreur récupération : ${error.message}`,
-      messageE: `Error fetching user: ${error.message}`,
+      message: `Erreur récupération : ${errorDetail(error)}`,
+      messageE: `Error fetching user: ${errorDetail(error, 'en')}`,
     });
   }
 }
@@ -874,8 +873,8 @@ async findOne(id: number) {
     } catch (error) {
       if (error instanceof ConflictException || error instanceof ForbiddenException) throw error;
       throw new BadRequestException({
-        message: `Erreur création administrateur : ${error.message}`,
-        messageE: `Error creating admin: ${error.message}`,
+        message: `Erreur création administrateur : ${errorDetail(error)}`,
+        messageE: `Error creating admin: ${errorDetail(error, 'en')}`,
       });
     }
   }

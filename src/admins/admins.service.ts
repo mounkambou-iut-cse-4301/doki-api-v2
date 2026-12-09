@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { QueryTransactionsDto } from './dto/query-transactions.dto';
@@ -86,8 +87,8 @@ export class AdminsService {
       };
     } catch (error) {
       throw new BadRequestException({
-        message: `Erreur chargement stats : ${error.message}`,
-        messageE: `Error loading stats: ${error.message}`,
+        message: `Erreur chargement stats : ${errorDetail(error)}`,
+        messageE: `Error loading stats: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -120,8 +121,8 @@ export class AdminsService {
       };
     } catch (error) {
       throw new BadRequestException({
-        message: `Erreur récupération top médecins : ${error.message}`,
-        messageE: `Error fetching top doctors: ${error.message}`,
+        message: `Erreur récupération top médecins : ${errorDetail(error)}`,
+        messageE: `Error fetching top doctors: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -150,8 +151,8 @@ export class AdminsService {
       };
     } catch (error) {
       throw new BadRequestException({
-        message: `Erreur revenus 5 mois : ${error.message}`,
-        messageE: `Error on 5-month revenue: ${error.message}`,
+        message: `Erreur revenus 5 mois : ${errorDetail(error)}`,
+        messageE: `Error on 5-month revenue: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -178,8 +179,8 @@ export class AdminsService {
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       throw new BadRequestException({
-        message: `Erreur vérification utilisateur : ${error.message}`,
-        messageE: `Error verifying user: ${error.message}`,
+        message: `Erreur vérification utilisateur : ${errorDetail(error)}`,
+        messageE: `Error verifying user: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -206,8 +207,8 @@ export class AdminsService {
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       throw new BadRequestException({
-        message: `Erreur toggle blocage : ${error.message}`,
-        messageE: `Error toggling block: ${error.message}`,
+        message: `Erreur toggle blocage : ${errorDetail(error)}`,
+        messageE: `Error toggling block: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -299,8 +300,8 @@ export class AdminsService {
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
       throw new BadRequestException({
-        message: `Erreur liste transactions : ${error.message}`,
-        messageE: `Error listing transactions: ${error.message}`,
+        message: `Erreur liste transactions : ${errorDetail(error)}`,
+        messageE: `Error listing transactions: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -435,8 +436,8 @@ async getTransactionDetail(id: number) {
   } catch (error) {
     if (error instanceof NotFoundException) throw error;
     throw new BadRequestException({
-      message: `Erreur récupération transaction : ${error.message}`,
-      messageE: `Error fetching transaction: ${error.message}`,
+      message: `Erreur récupération transaction : ${errorDetail(error)}`,
+      messageE: `Error fetching transaction: ${errorDetail(error, 'en')}`,
     });
   }
 }

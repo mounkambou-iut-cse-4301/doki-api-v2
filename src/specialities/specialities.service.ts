@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import { PrismaService } from './../prisma/prisma.service';
 import {
   BadRequestException,
@@ -33,8 +34,8 @@ export class SpecialitiesService {
       }
       // Erreur générique
       throw new BadRequestException({
-        message: `Erreur lors de la création : ${error.message}`,
-        messageE: `Error while creating: ${error.message}`,
+        message: `Erreur lors de la création : ${errorDetail(error)}`,
+        messageE: `Error while creating: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -78,8 +79,8 @@ export class SpecialitiesService {
         throw error;
       }
       throw new BadRequestException({
-        message: `Erreur lors de la mise à jour : ${error.message}`,
-        messageE: `Error while updating: ${error.message}`,
+        message: `Erreur lors de la mise à jour : ${errorDetail(error)}`,
+        messageE: `Error while updating: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -121,8 +122,8 @@ async findAll(query: QuerySpecialityDto) {
         throw error;
       }
       throw new BadRequestException({
-        message: `Erreur lors de la récupération : ${error.message}`,
-        messageE: `Error while fetching: ${error.message}`,
+        message: `Erreur lors de la récupération : ${errorDetail(error)}`,
+        messageE: `Error while fetching: ${errorDetail(error, 'en')}`,
       });
     }
   }

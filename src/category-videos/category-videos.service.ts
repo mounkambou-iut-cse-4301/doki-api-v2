@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import { BadRequestException, Injectable, NotFoundException, ConflictException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCategoryVideoDto } from './dto/create-category-video.dto';
@@ -27,8 +28,8 @@ export class CategoryVideosService {
         coverImageUrl = await uploadImageToCloudinary(dto.coverImage, `category_videos`);
       } catch (err: any) {
         throw new BadRequestException({
-          message: `Erreur upload coverImage: ${err.message}`,
-          messageE: `Cover upload error: ${err.message}`,
+          message: `Erreur upload coverImage: ${errorDetail(err)}`,
+          messageE: `Cover upload error: ${errorDetail(err, 'en')}`,
         });
       }
     }
@@ -76,8 +77,8 @@ export class CategoryVideosService {
         nextCoverImage = await uploadImageToCloudinary(dto.coverImage, `category_videos`);
       } catch (err: any) {
         throw new BadRequestException({
-          message: `Erreur upload coverImage: ${err.message}`,
-          messageE: `Cover upload error: ${err.message}`,
+          message: `Erreur upload coverImage: ${errorDetail(err)}`,
+          messageE: `Cover upload error: ${errorDetail(err, 'en')}`,
         });
       }
     }

@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import {
   BadRequestException,
   ForbiddenException,
@@ -724,8 +725,8 @@ export class RetraitsService {
         );
       } catch (error) {
         throw new BadRequestException({
-          message: `Impossible de compléter le retrait: ${error.message}`,
-          messageE: `Unable to complete withdrawal: ${error.message}`,
+          message: `Impossible de compléter le retrait: ${errorDetail(error)}`,
+          messageE: `Unable to complete withdrawal: ${errorDetail(error, 'en')}`,
         });
       }
 

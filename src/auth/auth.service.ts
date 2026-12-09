@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 import { Injectable, UnauthorizedException, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -119,8 +120,8 @@ export class AuthService {
     } catch (error) {
       if (error instanceof UnauthorizedException || error instanceof ForbiddenException) throw error;
       throw new BadRequestException({
-        message: `Erreur de connexion : ${error.message}`,
-        messageE: `Login error: ${error.message}`,
+        message: `Erreur de connexion : ${errorDetail(error)}`,
+        messageE: `Login error: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -289,8 +290,8 @@ export class AuthService {
         error instanceof UnauthorizedException
       ) throw error;
       throw new BadRequestException({
-        message: `Erreur modification mot de passe : ${error.message}`,
-        messageE: `Password change error: ${error.message}`,
+        message: `Erreur modification mot de passe : ${errorDetail(error)}`,
+        messageE: `Password change error: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -459,8 +460,8 @@ EN: Your OTP code is ${otp}. It expires in 10 minutes.`;
     };
   } catch (error) {
     throw new BadRequestException({
-      message: `Erreur demande OTP : ${error.message}`,
-      messageE: `OTP request error: ${error.message}`,
+      message: `Erreur demande OTP : ${errorDetail(error)}`,
+      messageE: `OTP request error: ${errorDetail(error, 'en')}`,
     });
   }
 }
@@ -570,8 +571,8 @@ async confirmReset(dto: ConfirmResetDto) {
     }
 
     throw new BadRequestException({
-      message: `Erreur reset mot de passe : ${error.message}`,
-      messageE: `Password reset error: ${error.message}`,
+      message: `Erreur reset mot de passe : ${errorDetail(error)}`,
+      messageE: `Password reset error: ${errorDetail(error, 'en')}`,
     });
   }
 }

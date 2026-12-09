@@ -1,3 +1,4 @@
+import { errorDetail } from 'src/common/errors/error-detail';
 
 
 // ===== src/notifications/notifications.service.ts =====
@@ -24,8 +25,8 @@ export class NotificationsService {
       };
     } catch (error) {
       throw new BadRequestException({
-        message: `Erreur enregistrement token : ${error.message}`,
-        messageE: `Error saving token: ${error.message}`,
+        message: `Erreur enregistrement token : ${errorDetail(error)}`,
+        messageE: `Error saving token: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -50,8 +51,8 @@ export class NotificationsService {
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       throw new BadRequestException({
-        message: `Erreur création notification : ${error.message}`,
-        messageE: `Error creating notification: ${error.message}`,
+        message: `Erreur création notification : ${errorDetail(error)}`,
+        messageE: `Error creating notification: ${errorDetail(error, 'en')}`,
       });
     }
   }
@@ -91,8 +92,8 @@ export class NotificationsService {
   } catch (error) {
     if (error instanceof BadRequestException) throw error;
     throw new BadRequestException({
-      message: `Erreur récupération : ${error.message}`,
-      messageE: `Fetch error: ${error.message}`,
+      message: `Erreur récupération : ${errorDetail(error)}`,
+      messageE: `Fetch error: ${errorDetail(error, 'en')}`,
     });
   }
 }

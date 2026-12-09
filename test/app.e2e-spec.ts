@@ -425,6 +425,21 @@ describe('Doki API (integration)', () => {
       expect(res.body).toHaveProperty('openapi');
     });
 
+    it('documents the "not your hospital" 403 on hospital routes', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api-docs-json')
+        .auth(user, pass)
+        .expect(200);
+      const forbidden =
+        res.body.paths['/api/v1/hopital/{id}/stats'].get.responses['403'];
+      expect(
+        forbidden.content['application/json'].examples.autreHopital.value,
+      ).toEqual({
+        message: "Vous n'avez pas accès à cet hôpital.",
+        messageE: 'You do not have access to this hospital.',
+      });
+    });
+
     it.each(['SWAGGER_USERNAME', 'SWAGGER_PASSWORD'])(
       'returns 503 when %s is missing, even with credentials',
       async (key) => {
@@ -1164,6 +1179,120 @@ describe('Doki API (integration)', () => {
         .get('/api/v1/packages')
         .set('Authorization', bearer(UserType.PATIENT));
       expect([401, 403]).not.toContain(res.status);
+    });
+  });
+
+  describe('hôpitaux : chacun ne gère que le sien', () => {
+    const NOT_YOURS = {
+      message: "Vous n'avez pas accès à cet hôpital.",
+      messageE: 'You do not have access to this hospital.',
+    };
+    const managed = [
+      ['patch', '/api/v1/hopital/10', {}],
+      ['post', '/api/v1/hopital/10/medecins', { medecinIds: [5] }],
+      ['get', '/api/v1/hopital/10/reservations', undefined],
+      ['get', '/api/v1/hopital/10/stats', undefined],
+    ] as const;
+    const call = (
+      method: string,
+      path: string,
+      body: unknown,
+      auth: string,
+    ) => {
+      const r = (request(app.getHttpServer()) as any)
+        [method](path)
+        .set('Authorization', auth);
+      return body === undefined ? r : r.send(body);
+    };
+    // hôpital ciblé : introuvable (404) une fois les contrôles d'accès passés
+    const targetMissing = () =>
+      prismaMock.user.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve(where.userType ? null : activeUser),
+      );
+
+    it.each(managed)(
+      '%s %s: 403 for a patient or a médecin',
+      async (method, path, body) => {
+        for (const type of [UserType.PATIENT, UserType.MEDECIN]) {
+          await call(method, path, body, bearer(type)).expect(403);
+        }
+      },
+    );
+
+    it.each(managed)(
+      '%s %s: 403 for another hospital',
+      async (method, path, body) => {
+        targetMissing();
+        const res = await call(
+          method,
+          path,
+          body,
+          bearer(UserType.HOPITAL, 99),
+        ).expect(403);
+        expect(res.body).toEqual(NOT_YOURS);
+      },
+    );
+
+    it.each(managed)(
+      '%s %s: the hospital itself and an admin get through',
+      async (method, path, body) => {
+        targetMissing();
+        for (const auth of [
+          bearer(UserType.HOPITAL, 10),
+          bearer(UserType.ADMIN),
+        ]) {
+          await call(method, path, body, auth).expect(404);
+        }
+      },
+    );
+
+    describe('DELETE /api/v1/hopital/:id/medecins', () => {
+      const path = '/api/v1/hopital/10/medecins';
+
+      it('403 for another hospital, a patient, or a médecin removing someone else', async () => {
+        targetMissing();
+        for (const [auth, ids] of [
+          [bearer(UserType.HOPITAL, 99), [5]],
+          [bearer(UserType.PATIENT, 5), [5]],
+          [bearer(UserType.MEDECIN, 5), [6]],
+          [bearer(UserType.MEDECIN, 5), [5, 6]],
+        ] as const) {
+          const res = await call(
+            'delete',
+            path,
+            { medecinIds: ids },
+            auth,
+          ).expect(403);
+          expect(res.body).toEqual(NOT_YOURS);
+        }
+      });
+
+      it('a médecin can remove himself (médecin app); the hospital and an admin get through', async () => {
+        targetMissing();
+        for (const auth of [
+          bearer(UserType.MEDECIN, 5),
+          bearer(UserType.HOPITAL, 10),
+          bearer(UserType.ADMIN),
+        ]) {
+          await call('delete', path, { medecinIds: [5] }, auth).expect(404);
+        }
+      });
+    });
+
+    it('listing hospitals and their médecins stays open to the mobile apps', async () => {
+      targetMissing();
+      for (const path of [
+        '/api/v1/hopital/10',
+        '/api/v1/hopital/10/medecins',
+      ]) {
+        const res = await call(
+          'get',
+          path,
+          undefined,
+          bearer(UserType.PATIENT),
+        );
+        expect([401, 403]).not.toContain(res.status);
+      }
     });
   });
 

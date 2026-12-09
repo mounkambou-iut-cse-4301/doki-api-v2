@@ -12,8 +12,17 @@ import {
   HttpStatus,
   ParseIntPipe,
   DefaultValuePipe,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import { UserType } from 'generated/prisma';
+import { RequireUserTypes } from 'src/auth/decorators/roles.decorator';
+import { NotBlockedGuard } from 'src/auth/guards/not-blocked.guard';
+import { HopitalRequester } from './hopital-access';
+
+// Un admin gère tous les hôpitaux ; un hôpital, seulement le sien (contrôle dans le service)
+const HOPITAL_MANAGERS = [UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL];
+type AuthRequest = { user: HopitalRequester };
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { HopitalService } from './hopital.service';
 import { CreateHopitalDto } from './dto/create-hopital.dto';
@@ -71,37 +80,41 @@ export class HopitalController {
   }
 
   @Patch(':id')
-  @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
   @ApiUpdateHopital()
+  // Sous la doc : le 403 détaillé de la doc n'est pas écrasé
+  @RequireUserTypes(...HOPITAL_MANAGERS)
   async update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateDto: UpdateHopitalDto,
+    @Req() req: AuthRequest,
   ) {
-    return this.hopitalService.update(id, updateDto);
+    return this.hopitalService.update(id, updateDto, req.user);
   }
 
   @Post(':id/medecins')
-  @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
   @ApiAddMedecinsToHopital()
+  // Sous la doc : le 403 détaillé de la doc n'est pas écrasé
+  @RequireUserTypes(...HOPITAL_MANAGERS)
   async addMedecins(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: AddMedecinsDto,
+    @Req() req: AuthRequest,
   ) {
-    return this.hopitalService.addMedecins(id, dto);
+    return this.hopitalService.addMedecins(id, dto, req.user);
   }
 
   @Delete(':id/medecins')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
+  // Pas de contrôle de rôle : un médecin peut se retirer lui-même (appli médecin)
+  @UseGuards(JwtAuthGuard, NotBlockedGuard)
   @ApiRemoveMedecinsFromHopital()
   async removeMedecins(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RemoveMedecinsDto,
+    @Req() req: AuthRequest,
   ) {
-    return this.hopitalService.removeMedecins(id, dto);
+    return this.hopitalService.removeMedecins(id, dto, req.user);
   }
 
  @Get(':id/medecins')
@@ -118,21 +131,25 @@ async getMedecins(
 }
 
   @Get(':id/reservations')
-  @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
   @ApiGetHopitalReservations()
+  // Sous la doc : le 403 détaillé de la doc n'est pas écrasé
+  @RequireUserTypes(...HOPITAL_MANAGERS)
   async getReservations(
     @Param('id', ParseIntPipe) id: number,
     @Query() query: any,
+    @Req() req: AuthRequest,
   ) {
-    return this.hopitalService.getReservations(id, query);
+    return this.hopitalService.getReservations(id, query, req.user);
   }
 
   @Get(':id/stats')
-  @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
   @ApiGetHopitalStats()
-  async getStats(@Param('id', ParseIntPipe) id: number) {
-    return this.hopitalService.getStats(id);
+  // Sous la doc : le 403 détaillé de la doc n'est pas écrasé
+  @RequireUserTypes(...HOPITAL_MANAGERS)
+  async getStats(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthRequest,
+  ) {
+    return this.hopitalService.getStats(id, req.user);
   }
 }

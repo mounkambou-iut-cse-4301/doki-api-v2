@@ -8,6 +8,36 @@ import {
   ApiBody
 } from '@nestjs/swagger';
 import { CreateHopitalDto } from '../dto/create-hopital.dto';
+import { NOT_YOUR_HOPITAL_RESPONSE } from '../hopital-access';
+import { FORBIDDEN_ROLE_RESPONSE } from 'src/auth/roles.constants';
+
+// 403 : type d'utilisateur non autorisé, ou hôpital d'un autre compte
+const ApiHopitalForbidden = (selfRemoval = false) =>
+  ApiResponse({
+    status: 403,
+    description: selfRemoval
+      ? "Hôpital d'un autre compte (un médecin ne peut retirer que lui-même), ou compte bloqué"
+      : "Type d'utilisateur non autorisé, ou hôpital d'un autre compte",
+    content: {
+      'application/json': {
+        examples: {
+          autreHopital: { value: NOT_YOUR_HOPITAL_RESPONSE },
+          ...(selfRemoval
+            ? {
+                compteBloque: {
+                  value: {
+                    message: 'Votre compte est bloqué.',
+                    messageE: 'Your account is blocked.',
+                  },
+                },
+              }
+            : { role: { value: FORBIDDEN_ROLE_RESPONSE } }),
+        },
+      },
+    },
+  });
+const ApiHopitalUnauthorized = () =>
+  ApiResponse({ status: 401, description: 'Token absent ou invalide' });
 import { UpdateHopitalDto } from '../dto/update-hopital.dto';
 import { AddMedecinsDto, RemoveMedecinsDto } from '../dto/add-medecin.dto';
 
@@ -108,6 +138,7 @@ export function ApiUpdateHopital() {
       status: 200,
       description: 'Hôpital mis à jour avec succès'
     }),
+    ApiHopitalForbidden(),
     ApiResponse({
       status: 404,
       description: 'Hôpital non trouvé'
@@ -137,6 +168,7 @@ export function ApiAddMedecinsToHopital() {
         }
       }
     }),
+    ApiHopitalForbidden(),
     ApiResponse({
       status: 404,
       description: 'Hôpital ou médecin non trouvé'
@@ -165,7 +197,9 @@ export function ApiRemoveMedecinsFromHopital() {
           skipped: [42]
         }
       }
-    })
+    }),
+    ApiHopitalUnauthorized(),
+    ApiHopitalForbidden(true)
   );
 }
 
@@ -241,7 +275,8 @@ export function ApiGetHopitalReservations() {
     ApiResponse({
       status: 200,
       description: 'Liste des réservations récupérée avec succès'
-    })
+    }),
+    ApiHopitalForbidden()
   );
 }
 
@@ -257,6 +292,7 @@ export function ApiGetHopitalStats() {
     ApiResponse({
       status: 200,
       description: 'Statistiques récupérées avec succès'
-    })
+    }),
+    ApiHopitalForbidden()
   );
 }

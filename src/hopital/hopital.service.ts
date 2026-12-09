@@ -1,4 +1,5 @@
 import { errorDetail } from 'src/common/errors/error-detail';
+import { assertHopitalAccess, HopitalRequester } from './hopital-access';
 
 // import { Injectable, ConflictException, NotFoundException, BadRequestException } from '@nestjs/common';
 // import { PrismaService } from '../prisma/prisma.service';
@@ -1190,7 +1191,12 @@ export class HopitalService {
   }
 
   // 1.4 - Mettre à jour un hôpital
-  async update(id: number, dto: UpdateHopitalDto) {
+  async update(
+    id: number,
+    dto: UpdateHopitalDto,
+    requester?: HopitalRequester,
+  ) {
+    if (requester) assertHopitalAccess(id, requester);
     const hopital = await this.prisma.user.findUnique({
       where: { userId: id, userType: UserType.HOPITAL },
     });
@@ -1250,7 +1256,12 @@ export class HopitalService {
   }
 
   // 1.5 - Ajouter plusieurs médecins à l'hôpital (ignore les doublons)
-  async addMedecins(hopitalId: number, dto: AddMedecinsDto) {
+  async addMedecins(
+    hopitalId: number,
+    dto: AddMedecinsDto,
+    requester?: HopitalRequester,
+  ) {
+    if (requester) assertHopitalAccess(hopitalId, requester);
     // Vérifier que l'hôpital existe
     const hopital = await this.prisma.user.findUnique({
       where: { userId: hopitalId, userType: UserType.HOPITAL },
@@ -1336,7 +1347,12 @@ export class HopitalService {
   }
 
   // 1.6 - Retirer plusieurs médecins de l'hôpital (ignore les non-affiliés)
-  async removeMedecins(hopitalId: number, dto: RemoveMedecinsDto) {
+  async removeMedecins(
+    hopitalId: number,
+    dto: RemoveMedecinsDto,
+    requester?: HopitalRequester,
+  ) {
+    if (requester) assertHopitalAccess(hopitalId, requester, dto.medecinIds);
     // Vérifier que l'hôpital existe
     const hopital = await this.prisma.user.findUnique({
       where: { userId: hopitalId, userType: UserType.HOPITAL },
@@ -1456,7 +1472,12 @@ export class HopitalService {
   }
 
   // 1.8 - Lister les réservations d'un hôpital
-  async getReservations(hopitalId: number, query: any) {
+  async getReservations(
+    hopitalId: number,
+    query: any,
+    requester?: HopitalRequester,
+  ) {
+    if (requester) assertHopitalAccess(hopitalId, requester);
     const hopital = await this.prisma.user.findUnique({
       where: { userId: hopitalId, userType: UserType.HOPITAL },
     });
@@ -1532,7 +1553,8 @@ export class HopitalService {
   // 1.9 - STATISTIQUES DE L'HÔPITAL (CORRIGÉ AVEC CONVERSION BigInt)
   // =====================================================
   
-  async getStats(hopitalId: number) {
+  async getStats(hopitalId: number, requester?: HopitalRequester) {
+    if (requester) assertHopitalAccess(hopitalId, requester);
     const hopital = await this.prisma.user.findUnique({
       where: { userId: hopitalId, userType: UserType.HOPITAL },
     });

@@ -2,6 +2,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { HopitalController } from './hopital.controller';
 import { HopitalService } from './hopital.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { NotBlockedGuard } from 'src/auth/guards/not-blocked.guard';
+import { UserType } from 'generated/prisma';
+
+const req = { user: { sub: 1, userType: UserType.HOPITAL } };
 
 describe('HopitalController', () => {
   let controller: HopitalController;
@@ -28,6 +34,9 @@ describe('HopitalController', () => {
       ],
     })
       .overrideGuard(JwtAuthGuard).useValue({ canActivate: jest.fn(() => true) })
+      .overrideGuard(ActiveAndVerifiedGuard).useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard).useValue({ canActivate: () => true })
+      .overrideGuard(NotBlockedGuard).useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get(HopitalController);
@@ -102,9 +111,9 @@ describe('HopitalController', () => {
       const expected = { message: 'updated' };
       svc.update.mockResolvedValue(expected);
 
-      const result = await controller.update(1, dto);
+      const result = await controller.update(1, dto, req);
 
-      expect(svc.update).toHaveBeenCalledWith(1, dto);
+      expect(svc.update).toHaveBeenCalledWith(1, dto, req.user);
       expect(result).toBe(expected);
     });
   });
@@ -115,9 +124,9 @@ describe('HopitalController', () => {
       const expected = { added: [], skipped: [] };
       svc.addMedecins.mockResolvedValue(expected);
 
-      const result = await controller.addMedecins(1, dto);
+      const result = await controller.addMedecins(1, dto, req);
 
-      expect(svc.addMedecins).toHaveBeenCalledWith(1, dto);
+      expect(svc.addMedecins).toHaveBeenCalledWith(1, dto, req.user);
       expect(result).toBe(expected);
     });
   });
@@ -128,9 +137,9 @@ describe('HopitalController', () => {
       const expected = { removed: [10, 20], skipped: [] };
       svc.removeMedecins.mockResolvedValue(expected);
 
-      const result = await controller.removeMedecins(1, dto);
+      const result = await controller.removeMedecins(1, dto, req);
 
-      expect(svc.removeMedecins).toHaveBeenCalledWith(1, dto);
+      expect(svc.removeMedecins).toHaveBeenCalledWith(1, dto, req.user);
       expect(result).toBe(expected);
     });
   });
@@ -161,9 +170,9 @@ describe('HopitalController', () => {
       const expected = { data: [] };
       svc.getReservations.mockResolvedValue(expected);
 
-      const result = await controller.getReservations(1, query);
+      const result = await controller.getReservations(1, query, req);
 
-      expect(svc.getReservations).toHaveBeenCalledWith(1, query);
+      expect(svc.getReservations).toHaveBeenCalledWith(1, query, req.user);
       expect(result).toBe(expected);
     });
   });
@@ -173,9 +182,9 @@ describe('HopitalController', () => {
       const expected = { data: { totalMedecins: 5 } };
       svc.getStats.mockResolvedValue(expected);
 
-      const result = await controller.getStats(1);
+      const result = await controller.getStats(1, req);
 
-      expect(svc.getStats).toHaveBeenCalledWith(1);
+      expect(svc.getStats).toHaveBeenCalledWith(1, req.user);
       expect(result).toBe(expected);
     });
   });

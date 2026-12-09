@@ -1,5 +1,5 @@
 import { UserType } from 'generated/prisma';
-import { RequireUserTypes } from 'src/auth/decorators/roles.decorator';
+import { AdminOnly, RequireUserTypes } from 'src/auth/decorators/roles.decorator';
 // src/admins/admins.controller.ts
 import { Controller, Get, Param, ParseIntPipe, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
@@ -15,7 +15,7 @@ import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 export class AdminsController {
   constructor(private readonly svc: AdminsService) {}
 
-  @RequireUserTypes(UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL)
+  @AdminOnly()
   @Get('stats/overview')
   @ApiOperation({ summary: 'Stats globales (totaux, dernier mois, revenus)'} )
   overview() { return this.svc.overview(); }
@@ -24,7 +24,7 @@ export class AdminsController {
   @ApiOperation({ summary: 'Top 5 médecins par feedback' })
   topDoctors() { return this.svc.topDoctors(); }
 
-  @RequireUserTypes(UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL)
+  @AdminOnly()
   @Get('stats/revenues-last5')
   @ApiOperation({ summary: 'Revenus des 5 derniers mois' })
   revenueLast5Months() { return this.svc.revenueLast5Months(); }
@@ -45,12 +45,12 @@ export class AdminsController {
     return this.svc.toggleBlockUser(id, req.user);
   }
 
-  @RequireUserTypes(UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL)
+  @AdminOnly()
   @Get('transactions')
   @ApiOperation({ summary: 'Lister les transactions (filtres & pagination)' })
   listTransactions(@Query() query: QueryTransactionsDto) { return this.svc.listTransactions(query); }
 
-  @RequireUserTypes(UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL)
+  @AdminOnly()
   @Get('transactions/:id')
   @ApiOperation({ summary: 'Détail d\'une transaction' })
   @ApiParam({ name: 'id', type: 'integer' })

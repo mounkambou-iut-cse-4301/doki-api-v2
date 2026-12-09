@@ -19,14 +19,9 @@ import { CreatePackageDto } from './dto/create-package.dto';
 import { UpdatePackageDto } from './dto/update-package.dto';
 import { PackageQueryDto } from './dto/package-query.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { UserType } from 'generated/prisma';
-import {
-  AdminOnly,
-  RequireUserTypes,
-} from 'src/auth/decorators/roles.decorator';
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 
-// Catalogue global : création par l'admin ; l'hôpital peut le gérer (front hôpital)
-const STAFF = [UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL];
+// Catalogue global : seuls les admins le modifient ; lecture ouverte (appli patient)
 import {
   ApiCreatePackage,
   ApiGetAllPackages,
@@ -64,7 +59,7 @@ export class PackageController {
     return this.packageService.findOne(id);
   }
 
-  @RequireUserTypes(...STAFF)
+  @AdminOnly()
   @Patch(':id')
   @ApiUpdatePackage()
   async update(
@@ -74,7 +69,7 @@ export class PackageController {
     return this.packageService.update(id, updateDto);
   }
 
-  @RequireUserTypes(...STAFF)
+  @AdminOnly()
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   @ApiDeletePackage()
@@ -82,7 +77,7 @@ export class PackageController {
     return this.packageService.remove(id);
   }
 
-  @RequireUserTypes(...STAFF)
+  @AdminOnly()
   @Post(':id/activate')
   @HttpCode(HttpStatus.OK)
   @ApiActivatePackage()
@@ -90,7 +85,7 @@ export class PackageController {
     return this.packageService.activate(id);
   }
 
-  @RequireUserTypes(...STAFF)
+  @AdminOnly()
   @Post(':id/deactivate')
   @HttpCode(HttpStatus.OK)
   @ApiDeactivatePackage()

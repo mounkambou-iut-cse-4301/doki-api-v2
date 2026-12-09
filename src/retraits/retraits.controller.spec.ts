@@ -1,3 +1,6 @@
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RetraitsController } from './retraits.controller';
 import { RetraitsService } from './retraits.service';
@@ -7,11 +10,31 @@ describe('RetraitsController', () => {
   let svc: Record<string, jest.Mock>;
 
   beforeEach(async () => {
-    svc = { createParametre: jest.fn(), verifyParametreOtp: jest.fn(), updateParametre: jest.fn(), getParametreByUserId: jest.fn(), getSoldeUser: jest.fn(), demanderRetrait: jest.fn(), verifyRetraitOtp: jest.fn(), getMesRetraits: jest.fn(), getAllRetraitsAdmin: jest.fn(), completeRetrait: jest.fn(), cancelRetrait: jest.fn() };
+    svc = {
+      createParametre: jest.fn(),
+      verifyParametreOtp: jest.fn(),
+      updateParametre: jest.fn(),
+      getParametreByUserId: jest.fn(),
+      getSoldeUser: jest.fn(),
+      demanderRetrait: jest.fn(),
+      verifyRetraitOtp: jest.fn(),
+      getMesRetraits: jest.fn(),
+      getAllRetraitsAdmin: jest.fn(),
+      completeRetrait: jest.fn(),
+      cancelRetrait: jest.fn(),
+    };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [RetraitsController],
       providers: [{ provide: RetraitsService, useValue: svc }],
-    }).compile();
+    })
+      // Guards testés en e2e (test/app.e2e-spec.ts) ; ici on teste la délégation
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(ActiveAndVerifiedGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     controller = module.get(RetraitsController);
   });
 

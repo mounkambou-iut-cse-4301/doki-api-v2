@@ -1,3 +1,6 @@
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PublicitesController } from './publicites.controller';
 import { PublicitesService } from './publicites.service';
@@ -7,11 +10,31 @@ describe('PublicitesController', () => {
   let svc: Record<string, jest.Mock>;
 
   beforeEach(async () => {
-    svc = { createPackage: jest.fn(), updatePackage: jest.fn(), getAllPackages: jest.fn(), getOnePackage: jest.fn(), createPublicite: jest.fn(), findAllAdmin: jest.fn(), findAll: jest.fn(), findOne: jest.fn(), update: jest.fn(), cancel: jest.fn(), terminate: jest.fn() };
+    svc = {
+      createPackage: jest.fn(),
+      updatePackage: jest.fn(),
+      getAllPackages: jest.fn(),
+      getOnePackage: jest.fn(),
+      createPublicite: jest.fn(),
+      findAllAdmin: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      update: jest.fn(),
+      cancel: jest.fn(),
+      terminate: jest.fn(),
+    };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PublicitesController],
       providers: [{ provide: PublicitesService, useValue: svc }],
-    }).compile();
+    })
+      // Guards testés en e2e (test/app.e2e-spec.ts) ; ici on teste la délégation
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(ActiveAndVerifiedGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     controller = module.get(PublicitesController);
   });
 

@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import {
   Body,
   Controller,
@@ -121,6 +122,7 @@ export class RetraitsController {
   }
 
   // 7. Côté admin : voir tous les retraits
+  @AdminOnly()
   @Get('admin/demandes')
   @ApiGetAllRetraitsAdmin()
   async getAllRetraitsAdmin(@Query() query: QueryRetraitDto) {
@@ -128,6 +130,7 @@ export class RetraitsController {
   }
 
   // 8. Côté admin : compléter un retrait
+  @AdminOnly()
   @Patch('admin/demandes/:retraitId/completer')
   @ApiCompleteRetrait()
   async completeRetrait(

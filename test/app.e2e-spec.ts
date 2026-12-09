@@ -862,6 +862,77 @@ describe('Doki API (integration)', () => {
     });
   });
 
+  describe("routes d'administration sans contrôle de rôle (phase 4a)", () => {
+    const staffRoutes = [
+      ['patch', '/admins/users/3/verify'],
+      ['patch', '/admins/users/3/toggle-block'],
+      ['get', '/admins/transactions'],
+      ['get', '/admins/transactions/1'],
+      ['get', '/admins/stats/overview'],
+      ['get', '/admins/stats/revenues-last5'],
+    ] as const;
+    const adminRoutes = [
+      ['get', '/api/v1/retraits/admin/demandes'],
+      ['patch', '/api/v1/retraits/admin/demandes/1/completer'],
+      ['get', '/api/v1/publicites/admin/toutes'],
+      ['post', '/api/v1/settings'],
+      ['patch', '/api/v1/settings'],
+    ] as const;
+
+    it.each([...staffRoutes, ...adminRoutes])(
+      '%s %s returns 403 for PATIENT and MEDECIN tokens',
+      async (method, path) => {
+        for (const userType of [UserType.PATIENT, UserType.MEDECIN]) {
+          await request(app.getHttpServer())
+            [method](path)
+            .set('Authorization', bearer(userType))
+            .send({})
+            .expect(403);
+        }
+      },
+    );
+
+    it.each(staffRoutes)(
+      '%s %s still lets HOPITAL through (used by the hôpital front)',
+      async (method, path) => {
+        const res = await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.HOPITAL))
+          .send({});
+        expect([401, 403]).not.toContain(res.status);
+      },
+    );
+
+    it.each(adminRoutes)(
+      '%s %s returns 403 for HOPITAL',
+      async (method, path) => {
+        await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.HOPITAL))
+          .send({})
+          .expect(403);
+      },
+    );
+
+    it.each([...staffRoutes, ...adminRoutes])(
+      '%s %s lets ADMIN through',
+      async (method, path) => {
+        const res = await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.ADMIN))
+          .send({});
+        expect([401, 403]).not.toContain(res.status);
+      },
+    );
+
+    it('GET /admins/stats/top-doctors stays open to any token (the patient app may show it)', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/admins/stats/top-doctors')
+        .set('Authorization', bearer(UserType.PATIENT));
+      expect([401, 403]).not.toContain(res.status);
+    });
+  });
+
   describe('guarded routes', () => {
     it('rejects PATCH /auth/change-password without a JWT (401)', async () => {
       await request(app.getHttpServer())

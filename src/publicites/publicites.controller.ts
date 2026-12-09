@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import {
   Body,
   Controller,
@@ -74,6 +75,7 @@ export class PublicitesController {
     return this.publicitesService.createPublicite(dto);
   }
 
+  @AdminOnly()
   @Get('admin/toutes')
   @ApiGetAllPublicitesAdmin()
   async findAllAdmin(@Query() query: AdminPubliciteQueryDto) {

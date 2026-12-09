@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import { Controller, Get, Post, Body, Patch, UseGuards, Request } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SettingsService } from './settings.service';
@@ -19,6 +20,7 @@ import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
+  @AdminOnly()
   @Post()
   @ApiCreateOrUpdateSetting()
   async createOrUpdate(@Body() dto: CreateSettingDto, @Request() req) {
@@ -32,6 +34,7 @@ export class SettingsController {
     return this.settingsService.getSettings();
   }
 
+  @AdminOnly()
   @Patch()
   @ApiUpdateSettings()
   async updateSettings(@Body() dto: UpdateSettingDto, @Request() req) {

@@ -790,6 +790,25 @@ import { uploadImageToCloudinary } from '../utils/cloudinary';
 import { bi, isValidExpoToken, sendExpoPush } from 'src/utils/expo-push';
 import * as sharp from 'sharp';
 
+export interface CandidatureRequester {
+  sub: number;
+  userType: UserType;
+}
+
+/** Un hôpital ne traite que les candidatures qui lui sont adressées ; un admin traite tout. */
+export function assertCandidatureOwner(
+  hopitalId: number,
+  requester?: CandidatureRequester,
+): void {
+  if (!requester || requester.userType !== UserType.HOPITAL) return;
+  if (hopitalId !== requester.sub) {
+    throw new ForbiddenException({
+      message: "Cette candidature n'est pas adressée à votre hôpital.",
+      messageE: 'This application is not addressed to your hospital.',
+    });
+  }
+}
+
 @Injectable()
 export class CandidatureService {
   constructor(private readonly prisma: PrismaService) {}
@@ -1475,7 +1494,7 @@ export class CandidatureService {
     };
   }
 
-  async accept(id: number) {
+  async accept(id: number, requester?: CandidatureRequester) {
     const candidature = await this.prisma.candidature.findUnique({
       where: { candidatureId: id },
       include: {
@@ -1504,6 +1523,8 @@ export class CandidatureService {
         messageE: `Application with ID ${id} not found.`,
       });
     }
+
+    assertCandidatureOwner(candidature.hopitalId, requester);
 
     if (candidature.status !== CandidatureStatus.PENDING) {
       throw new BadRequestException({
@@ -1594,7 +1615,7 @@ export class CandidatureService {
     };
   }
 
-  async reject(id: number) {
+  async reject(id: number, requester?: CandidatureRequester) {
     const candidature = await this.prisma.candidature.findUnique({
       where: { candidatureId: id },
       include: {
@@ -1623,6 +1644,8 @@ export class CandidatureService {
         messageE: `Application with ID ${id} not found.`,
       });
     }
+
+    assertCandidatureOwner(candidature.hopitalId, requester);
 
     if (candidature.status !== CandidatureStatus.PENDING) {
       throw new BadRequestException({

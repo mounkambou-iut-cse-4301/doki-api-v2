@@ -8,11 +8,17 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import { UserType } from 'generated/prisma';
+import { RequireUserTypes } from 'src/auth/decorators/roles.decorator';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { CandidatureService } from './candidature.service';
+import {
+  CandidatureRequester,
+  CandidatureService,
+} from './candidature.service';
 import { CreateCandidatureDto } from './dto/create-candidature.dto';
 import { UpdateCandidatureDto } from './dto/update-candidature.dto';
 import { CandidatureQueryDto } from './dto/candidature-query.dto';
@@ -74,15 +80,24 @@ export class CandidatureController {
     return this.candidatureService.delete(id);
   }
 
+  // Hôpital destinataire de la candidature ou admin uniquement
+  @RequireUserTypes(UserType.HOPITAL, UserType.ADMIN, UserType.SUPERADMIN)
   @Patch(':id/accept')
   @ApiAcceptCandidature()
-  async accept(@Param('id', ParseIntPipe) id: number) {
-    return this.candidatureService.accept(id);
+  async accept(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: { user: CandidatureRequester },
+  ) {
+    return this.candidatureService.accept(id, req.user);
   }
 
+  @RequireUserTypes(UserType.HOPITAL, UserType.ADMIN, UserType.SUPERADMIN)
   @Delete(':id/reject')
   @ApiRejectCandidature()
-  async reject(@Param('id', ParseIntPipe) id: number) {
-    return this.candidatureService.reject(id);
+  async reject(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: { user: CandidatureRequester },
+  ) {
+    return this.candidatureService.reject(id, req.user);
   }
 }

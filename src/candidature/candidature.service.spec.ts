@@ -1,8 +1,12 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { CandidatureService } from './candidature.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CandidatureStatus, Prisma } from 'generated/prisma';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { CandidatureStatus, Prisma, UserType } from 'generated/prisma';
 
 jest.mock('src/utils/cloudinary', () => ({
   uploadImageToCloudinary: jest
@@ -418,6 +422,16 @@ describe('CandidatureService', () => {
       await expect(service.accept(999)).rejects.toThrow(NotFoundException);
     });
 
+    it('should forbid a hospital that is not the recipient', async () => {
+      prisma.candidature.findUnique.mockResolvedValue({ ...baseCandidature });
+
+      await expect(
+        service.accept(1, { sub: 99, userType: UserType.HOPITAL }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.candidature.delete).not.toHaveBeenCalled();
+    });
+
     it('should throw BadRequestException if not PENDING', async () => {
       prisma.candidature.findUnique.mockResolvedValue({
         ...baseCandidature,
@@ -466,6 +480,16 @@ describe('CandidatureService', () => {
       prisma.candidature.findUnique.mockResolvedValue(null);
 
       await expect(service.reject(999)).rejects.toThrow(NotFoundException);
+    });
+
+    it('should forbid a hospital that is not the recipient', async () => {
+      prisma.candidature.findUnique.mockResolvedValue({ ...baseCandidature });
+
+      await expect(
+        service.reject(1, { sub: 99, userType: UserType.HOPITAL }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.candidature.delete).not.toHaveBeenCalled();
     });
 
     it('should throw BadRequestException if not PENDING', async () => {

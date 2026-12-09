@@ -91,6 +91,7 @@ const prismaMock = {
   },
   role: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   permission: { findMany: jest.fn() },
+  candidature: { findUnique: jest.fn(), delete: jest.fn() },
   $transaction: jest.fn((arg: any) => {
     if (typeof arg === 'function') return arg(prismaMock);
     return Promise.all(arg);
@@ -967,6 +968,72 @@ describe('Doki API (integration)', () => {
         .set('Authorization', bearer(UserType.MEDECIN));
       expect([401, 403]).not.toContain(res.status);
     });
+  });
+
+  describe('candidatures : accepter / refuser', () => {
+    const routes = [
+      ['patch', '/api/v1/candidature/5/accept'],
+      ['delete', '/api/v1/candidature/5/reject'],
+    ] as const;
+    // Statut déjà traité : la requête passe les contrôles puis s'arrête en 400
+    const candidatureOf = (hopitalId: number) => ({
+      candidatureId: 5,
+      medecinId: 2,
+      hopitalId,
+      status: 'CONFIRMED',
+      medecin: { userId: 2, firstName: 'D', lastName: 'M', expotoken: null },
+      hopital: {
+        userId: hopitalId,
+        firstName: 'H',
+        hospitalName: 'H',
+        city: 'C',
+      },
+    });
+
+    it.each(routes)(
+      '%s %s is refused to a médecin or a patient (403)',
+      async (method, path) => {
+        for (const type of [UserType.MEDECIN, UserType.PATIENT]) {
+          await request(app.getHttpServer())
+            [method](path)
+            .set('Authorization', bearer(type))
+            .expect(403);
+        }
+        expect(prismaMock.candidature.findUnique).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(routes)(
+      '%s %s is refused to another hospital (403)',
+      async (method, path) => {
+        prismaMock.candidature.findUnique.mockResolvedValue(candidatureOf(10));
+        const res = await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.HOPITAL, 99))
+          .expect(403);
+        expect(res.body.messageE).toBe(
+          'This application is not addressed to your hospital.',
+        );
+        expect(prismaMock.candidature.delete).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(routes)(
+      '%s %s lets the recipient hospital and an admin through',
+      async (method, path) => {
+        prismaMock.candidature.findUnique.mockResolvedValue(candidatureOf(10));
+        for (const [type, sub] of [
+          [UserType.HOPITAL, 10],
+          [UserType.ADMIN, 1],
+          [UserType.SUPERADMIN, 1],
+        ] as const) {
+          await request(app.getHttpServer())
+            [method](path)
+            .set('Authorization', bearer(type, sub))
+            .expect(400);
+        }
+      },
+    );
   });
 
   describe('guarded routes', () => {

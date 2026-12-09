@@ -2,6 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { CandidatureController } from './candidature.controller';
 import { CandidatureService } from './candidature.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { UserType } from 'generated/prisma';
+
+const hopital = { sub: 7, userType: UserType.HOPITAL };
 
 describe('CandidatureController', () => {
   let controller: CandidatureController;
@@ -25,6 +30,10 @@ describe('CandidatureController', () => {
     })
       .overrideGuard(JwtAuthGuard)
       .useValue({})
+      .overrideGuard(ActiveAndVerifiedGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
       .compile();
 
     controller = module.get(CandidatureController);
@@ -115,9 +124,9 @@ describe('CandidatureController', () => {
       const expected = { message: 'ok', data: {} };
       service.accept.mockResolvedValue(expected);
 
-      const result = await controller.accept(1);
+      const result = await controller.accept(1, { user: hopital });
 
-      expect(service.accept).toHaveBeenCalledWith(1);
+      expect(service.accept).toHaveBeenCalledWith(1, hopital);
       expect(result).toBe(expected);
     });
   });
@@ -127,9 +136,9 @@ describe('CandidatureController', () => {
       const expected = { message: 'ok' };
       service.reject.mockResolvedValue(expected);
 
-      const result = await controller.reject(1);
+      const result = await controller.reject(1, { user: hopital });
 
-      expect(service.reject).toHaveBeenCalledWith(1);
+      expect(service.reject).toHaveBeenCalledWith(1, hopital);
       expect(result).toBe(expected);
     });
   });

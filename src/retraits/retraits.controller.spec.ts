@@ -1,3 +1,4 @@
+import { NotBlockedGuard } from 'src/auth/guards/not-blocked.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -31,6 +32,8 @@ describe('RetraitsController', () => {
       .overrideGuard(JwtAuthGuard)
       .useValue({ canActivate: () => true })
       .overrideGuard(ActiveAndVerifiedGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(NotBlockedGuard)
       .useValue({ canActivate: () => true })
       .overrideGuard(RolesGuard)
       .useValue({ canActivate: () => true })

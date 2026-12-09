@@ -933,6 +933,42 @@ describe('Doki API (integration)', () => {
     });
   });
 
+  describe('compte bloqué : retraits et publicités', () => {
+    it.each([
+      ['get', '/api/v1/retraits/demandes/utilisateur'],
+      ['post', '/api/v1/retraits/demandes'],
+      ['get', '/api/v1/publicites'],
+    ] as const)(
+      '%s %s returns 403 for a blocked médecin',
+      async (method, path) => {
+        prismaMock.user.findUnique.mockResolvedValue({
+          ...activeUser,
+          isBlock: true,
+        });
+        const res = await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.MEDECIN))
+          .send({})
+          .expect(403);
+        expect(res.body).toEqual({
+          message: 'Votre compte est bloqué.',
+          messageE: 'Your account is blocked.',
+        });
+      },
+    );
+
+    it('an unverified (but not blocked) médecin keeps access', async () => {
+      prismaMock.user.findUnique.mockResolvedValue({
+        ...activeUser,
+        isVerified: false,
+      });
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/retraits/demandes/utilisateur')
+        .set('Authorization', bearer(UserType.MEDECIN));
+      expect([401, 403]).not.toContain(res.status);
+    });
+  });
+
   describe('guarded routes', () => {
     it('rejects PATCH /auth/change-password without a JWT (401)', async () => {
       await request(app.getHttpServer())

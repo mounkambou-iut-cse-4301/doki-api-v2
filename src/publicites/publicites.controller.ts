@@ -1,3 +1,4 @@
+import { NotBlockedGuard } from 'src/auth/guards/not-blocked.guard';
 import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import {
   Body,
@@ -37,7 +38,8 @@ import {
 
 @ApiTags('Publicités')
 @ApiBearerAuth('JWT-auth')
-@UseGuards(JwtAuthGuard)
+// Compte bloqué refusé (403) ; un compte non vérifié garde l'accès
+@UseGuards(JwtAuthGuard, NotBlockedGuard)
 @Controller('api/v1/publicites')
 export class PublicitesController {
   constructor(private readonly publicitesService: PublicitesService) {}

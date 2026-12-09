@@ -425,7 +425,7 @@ describe('Doki API (integration)', () => {
       expect(res.body).toHaveProperty('openapi');
     });
 
-    it.each(['/ordonances'])(
+    it.each(['/ordonances', '/suivis'])(
       'documents 401 and the blocked-account 403 on %s',
       async (path) => {
         const res = await request(app.getHttpServer())
@@ -821,7 +821,6 @@ describe('Doki API (integration)', () => {
     // Routes appelées sans preuve qu'un token est envoyé : elles restent ouvertes
     // tant que logs/route-audit ne montre pas le contraire (voir AGENTS.md).
     it.each([
-      ['get', '/suivis'],
       ['get', '/cas-difficiles'],
       ['get', '/messageries/conversations'],
       ['get', '/stats/medecin/1'],
@@ -1320,6 +1319,11 @@ describe('Doki API (integration)', () => {
       ['get', '/ordonances/1'],
       ['patch', '/ordonances/1'],
       ['delete', '/ordonances/1'],
+      ['get', '/suivis'],
+      ['get', '/suivis/1'],
+      ['post', '/suivis'],
+      ['patch', '/suivis/1'],
+      ['delete', '/suivis/1'],
     ] as const;
 
     it.each(protectedRoutes)(

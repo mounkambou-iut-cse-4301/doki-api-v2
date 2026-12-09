@@ -1,4 +1,5 @@
 // src/suivis/suivis.controller.ts
+import { Authenticated } from 'src/auth/decorators/authenticated.decorator';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards, ParseIntPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { SuivisService } from './suivis.service';
@@ -10,7 +11,8 @@ import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 
 @ApiTags('suivis')
 @ApiBearerAuth('JWT-auth')
-// @UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+// JWT obligatoire, compte bloqué refusé (403)
+@Authenticated()
 @Controller('suivis')
 export class SuivisController {
   constructor(private readonly svc: SuivisService) {}

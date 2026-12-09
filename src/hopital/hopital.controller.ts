@@ -1,3 +1,4 @@
+import { AuthThrottle } from 'src/security/throttling';
 import {
   Controller,
   Get,
@@ -40,6 +41,7 @@ import {
 export class HopitalController {
   constructor(private readonly hopitalService: HopitalService) {}
 
+  @AuthThrottle()
   @Post()
   @ApiCreateHopital()
   async create(@Body() createDto: CreateHopitalDto) {

@@ -5,7 +5,7 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { AuthService } from './auth.service';
+import { AuthService, MAX_RESET_OTP_ATTEMPTS } from './auth.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { EmailService } from 'src/utils/email.service';
@@ -28,6 +28,7 @@ const prisma = {
   passwordReset: {
     findFirst: jest.fn(),
     updateMany: jest.fn(),
+    update: jest.fn(),
     create: jest.fn(),
   },
   $transaction: jest.fn(),
@@ -321,17 +322,57 @@ describe('AuthService', () => {
       );
     });
 
-    it('should throw UnauthorizedException when OTP is wrong', async () => {
+    it('should throw UnauthorizedException when OTP is wrong and count the attempt', async () => {
       prisma.user.findUnique.mockResolvedValue(buildUser());
       prisma.passwordReset.findFirst.mockResolvedValue({
         id: 1,
         otpHash: 'hash',
         userId: 1,
+        attempts: 0,
       });
       (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
       await expect(service.confirmReset(dto)).rejects.toThrow(
         UnauthorizedException,
+      );
+      expect(prisma.passwordReset.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { attempts: 1 },
+      });
+    });
+
+    it('should invalidate the OTP on the last allowed wrong attempt', async () => {
+      prisma.user.findUnique.mockResolvedValue(buildUser());
+      prisma.passwordReset.findFirst.mockResolvedValue({
+        id: 1,
+        otpHash: 'hash',
+        userId: 1,
+        attempts: MAX_RESET_OTP_ATTEMPTS - 1,
+      });
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+      await expect(service.confirmReset(dto)).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(prisma.passwordReset.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { attempts: MAX_RESET_OTP_ATTEMPTS, usedAt: expect.any(Date) },
+      });
+    });
+
+    it('only looks up codes still under the attempt limit', async () => {
+      prisma.user.findUnique.mockResolvedValue(buildUser());
+      prisma.passwordReset.findFirst.mockResolvedValue(null);
+
+      await expect(service.confirmReset(dto)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.passwordReset.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            attempts: { lt: MAX_RESET_OTP_ATTEMPTS },
+          }),
+        }),
       );
     });
 

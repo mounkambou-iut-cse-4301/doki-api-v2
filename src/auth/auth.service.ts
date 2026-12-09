@@ -6,8 +6,12 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { RequestResetDto } from './dto/request-reset.dto';
 import { ConfirmResetDto } from './dto/confirm-reset.dto';
 import * as bcrypt from 'bcryptjs';
+import { randomInt } from 'crypto';
 import { EmailService } from 'src/utils/email.service';
 import { UserType } from 'generated/prisma';
+
+/** Au-delà de ce nombre de codes erronés, l'OTP de réinitialisation est invalidé. */
+export const MAX_RESET_OTP_ATTEMPTS = 5;
 
 @Injectable()
 export class AuthService {
@@ -372,9 +376,8 @@ async requestReset(dto: RequestResetDto) {
       };
     }
 
-    const otp = Math.floor(
-      100000 + Math.random() * 900000,
-    ).toString();
+    // Générateur cryptographique (et non Math.random)
+    const otp = randomInt(100000, 1000000).toString();
 
     const otpHash = await bcrypt.hash(otp, 10);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
@@ -453,6 +456,7 @@ async confirmReset(dto: ConfirmResetDto) {
       where: {
         userId: user.userId,
         usedAt: null,
+        attempts: { lt: MAX_RESET_OTP_ATTEMPTS },
         expiresAt: {
           gt: new Date(),
         },
@@ -475,6 +479,15 @@ async confirmReset(dto: ConfirmResetDto) {
     );
 
     if (!otpIsValid) {
+      // Compte la tentative ; au-delà du maximum, le code est invalidé (il faudra en redemander un)
+      const attempts = reset.attempts + 1;
+      await this.prisma.passwordReset.update({
+        where: { id: reset.id },
+        data: {
+          attempts,
+          ...(attempts >= MAX_RESET_OTP_ATTEMPTS ? { usedAt: new Date() } : {}),
+        },
+      });
       throw new UnauthorizedException({
         message: 'OTP incorrect.',
         messageE: 'Incorrect OTP.',

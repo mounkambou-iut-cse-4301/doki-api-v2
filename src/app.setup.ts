@@ -5,6 +5,8 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { timingSafeEqual } from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
 import { routeAuditMiddleware } from './observability/route-audit';
 
 export const SWAGGER_PATH = 'api-docs';
@@ -56,7 +58,53 @@ export function swaggerBasicAuth(
   });
 }
 
+/**
+ * Origines navigateur autorisées (CORS_ORIGINS, liste séparée par des virgules).
+ * - requête sans Origin (applis mobiles, serveur à serveur) : toujours acceptée ;
+ * - CORS_ORIGINS absent : comportement historique conservé (toute origine reflétée).
+ */
+export function isCorsOriginAllowed(
+  origin: string | undefined,
+  allowList = process.env.CORS_ORIGINS,
+): boolean {
+  if (!origin) return true;
+  const allowed = (allowList ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  if (allowed.length === 0) return true;
+  return allowed.includes(origin.replace(/\/$/, ''));
+}
+
 export function setupApp(app: INestApplication): void {
+  // Derrière nginx : l'IP réelle (rate limiting) vient de X-Forwarded-For.
+  // Défaut "loopback" : on ne fait confiance qu'à un proxy sur la même machine.
+  (app as NestExpressApplication).set(
+    'trust proxy',
+    process.env.TRUST_PROXY || 'loopback',
+  );
+
+  // En-têtes de sécurité. CSP désactivée (API JSON + Swagger UI) ;
+  // CORP cross-origin pour ne pas bloquer les fronts qui affichent des ressources de l'API.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
+  app.enableCors({
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => callback(null, isCorsOriginAllowed(origin)),
+    credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    exposedHeaders: ['Content-Disposition'],
+    preflightContinue: false,
+    optionsSuccessStatus: 204,
+  });
+
   // Journal d'observation des routes (actif si ROUTE_AUDIT_ENABLED=true)
   app.use(routeAuditMiddleware());
 

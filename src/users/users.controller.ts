@@ -1,4 +1,5 @@
 import { AdminOnly } from 'src/auth/decorators/roles.decorator';
+import { AuthThrottle } from 'src/security/throttling';
 import {
   Body,
   Controller,
@@ -35,6 +36,7 @@ import { CreateAdminDto } from './dto/create-admin.dto';
 export class UsersController {
   constructor(private readonly svc: UsersService) {}
 
+  @AuthThrottle()
   @Post('signup/patient')
   @ApiOperation({ summary: 'Inscription d’un patient' })
   @ApiResponse({ status: 201, description: 'Patient créé.' })
@@ -42,6 +44,7 @@ export class UsersController {
     return this.svc.signupPatient(dto);
   }
 
+  @AuthThrottle()
   @Post('signup/medecin')
   @ApiOperation({ summary: 'Inscription d’un médecin' })
   @ApiResponse({ status: 201, description: 'Médecin créé.' })

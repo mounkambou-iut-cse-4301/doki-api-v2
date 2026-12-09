@@ -11,7 +11,9 @@
   n'utilise pas ses valeurs pour lancer une commande. Une nouvelle variable s'ajoute sans valeur dans
   .env.example, et tu me dis laquelle remplir. Les tests utilisent des valeurs factices.
 - IMPORTANT : ne modifie ni ne supprime jamais un dossier existant de prisma/migrations/. Modifie
-  prisma/schema.prisma puis crée une migration avec `npx prisma migrate dev --name <nom>` ; pas de `prisma db push`.
+  prisma/schema.prisma, puis écris le SQL hors ligne dans un nouveau dossier prisma/migrations/<horodatage>_<nom>/
+  avec `npx prisma migrate diff --from-schema-datamodel <ancien schéma> --to-schema-datamodel prisma/schema.prisma
+  --script`. Ne lance ni `migrate dev`, ni `migrate deploy`, ni `db push` (ils utilisent la base de .env) : je les lance.
 - IMPORTANT : les applis patient et médecin sont en production et ne peuvent pas être mises à jour. Ne change ni
   le chemin, ni le body attendu, ni le format de réponse d'une route qu'elles appellent ; ne ferme une route
   qu'elles appellent que si `node scripts/route-audit-report.js` montre que tous leurs appels ont un token valide.

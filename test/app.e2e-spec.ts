@@ -419,6 +419,93 @@ describe('Doki API (integration)', () => {
     });
   });
 
+  describe('rate limiting (phase 2)', () => {
+    const login = (phone: string, ip: string) =>
+      request(app.getHttpServer())
+        .post('/auth/login')
+        .set('X-Forwarded-For', ip)
+        .send({ phone, password: 'wrong', userType: UserType.PATIENT });
+
+    it('returns 429 with { message, messageE } after 5 attempts on the same account from the same IP', async () => {
+      const phone = '+237699000001';
+      for (let i = 0; i < 5; i++) await login(phone, '10.0.0.1').expect(401);
+
+      const res = await login(phone, '10.0.0.1').expect(429);
+      expect(res.body).toEqual({
+        message: 'Trop de tentatives. Réessayez dans quelques minutes.',
+        messageE: 'Too many attempts. Please try again in a few minutes.',
+      });
+    });
+
+    it('does not block another account behind the same IP (shared mobile IP)', async () => {
+      const ip = '10.0.0.2';
+      for (let i = 0; i < 5; i++) await login('+237699000002', ip).expect(401);
+      await login('+237699000003', ip).expect(401);
+    });
+
+    it('uses the client IP forwarded by nginx (X-Forwarded-For from loopback)', async () => {
+      const phone = '+237699000004';
+      for (let i = 0; i < 5; i++) await login(phone, '10.0.0.3').expect(401);
+      await login(phone, '10.0.0.4').expect(401);
+    });
+
+    it('does not apply the strict auth limit to ordinary routes', async () => {
+      prismaMock.speciality.findMany.mockResolvedValue([]);
+      prismaMock.speciality.count.mockResolvedValue(0);
+      for (let i = 0; i < 8; i++) {
+        await request(app.getHttpServer()).get('/specialities').expect(200);
+      }
+    });
+  });
+
+  describe('security headers and CORS (phase 2)', () => {
+    afterEach(() => {
+      delete process.env.CORS_ORIGINS;
+    });
+
+    it('sets helmet headers', async () => {
+      const res = await request(app.getHttpServer()).get('/api-docs-json');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect(res.headers['x-powered-by']).toBeUndefined();
+    });
+
+    it('keeps accepting any origin while CORS_ORIGINS is not set', async () => {
+      const res = await request(app.getHttpServer())
+        .options('/specialities')
+        .set('Origin', 'https://n-importe-quoi.example')
+        .set('Access-Control-Request-Method', 'GET')
+        .expect(204);
+      expect(res.headers['access-control-allow-origin']).toBe(
+        'https://n-importe-quoi.example',
+      );
+    });
+
+    it('only allows listed browser origins when CORS_ORIGINS is set', async () => {
+      process.env.CORS_ORIGINS =
+        'https://admin.example, https://hopital.example/';
+      const allowed = await request(app.getHttpServer())
+        .options('/specialities')
+        .set('Origin', 'https://hopital.example')
+        .set('Access-Control-Request-Method', 'GET');
+      expect(allowed.headers['access-control-allow-origin']).toBe(
+        'https://hopital.example',
+      );
+
+      const refused = await request(app.getHttpServer())
+        .options('/specialities')
+        .set('Origin', 'https://evil.example')
+        .set('Access-Control-Request-Method', 'GET');
+      expect(refused.headers['access-control-allow-origin']).toBeUndefined();
+    });
+
+    it('always accepts requests without Origin (mobile apps)', async () => {
+      process.env.CORS_ORIGINS = 'https://admin.example';
+      prismaMock.speciality.findMany.mockResolvedValue([]);
+      prismaMock.speciality.count.mockResolvedValue(0);
+      await request(app.getHttpServer()).get('/specialities').expect(200);
+    });
+  });
+
   describe('guarded routes', () => {
     it('rejects PATCH /auth/change-password without a JWT (401)', async () => {
       await request(app.getHttpServer())

@@ -613,6 +613,8 @@ model PasswordReset {
   otpHash   String
   expiresAt DateTime
   usedAt    DateTime?
+  /// Tentatives de code erronées ; au-delà de 5, le code est invalidé
+  attempts  Int       @default(0)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   user      User      @relation(fields: [userId], references: [userId])

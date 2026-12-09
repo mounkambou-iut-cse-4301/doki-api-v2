@@ -7,12 +7,15 @@ import { RequestResetDto } from './dto/request-reset.dto';
 import { ConfirmResetDto } from './dto/confirm-reset.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { ActiveAndVerifiedGuard } from './guards/active-verified.guard';
+import { Throttle } from '@nestjs/throttler';
+import { AuthThrottle, MINUTE } from 'src/security/throttling';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @AuthThrottle()
   @Post('login')
   @ApiOperation({ summary: 'Connexion par téléphone + mot de passe' })
   login(@Body() dto: LoginDto) {
@@ -27,12 +30,16 @@ export class AuthController {
     return this.auth.changePassword(req.user.sub, dto);
   }
 
+  @AuthThrottle()
+  // envoie un email : 3 demandes par compte et par 15 min
+  @Throttle({ authAccount: { limit: 3, ttl: 15 * MINUTE } })
   @Post('request-reset')
   @ApiOperation({ summary: 'Demander un OTP par email' })
   requestReset(@Body() dto: RequestResetDto) {
     return this.auth.requestReset(dto);
   }
 
+  @AuthThrottle()
   @Post('confirm-reset')
   @ApiOperation({ summary: 'Confirmer OTP et réinitialiser le mot de passe' })
   confirmReset(@Body() dto: ConfirmResetDto) {

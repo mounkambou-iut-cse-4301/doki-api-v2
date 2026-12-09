@@ -1,9 +1,9 @@
 import { UserType } from 'generated/prisma';
 import { RequireUserTypes } from 'src/auth/decorators/roles.decorator';
 // src/admins/admins.controller.ts
-import { Controller, Get, Param, ParseIntPipe, Patch, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Patch, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiParam, ApiResponse, ApiTags } from '@nestjs/swagger';
-import { AdminsService } from './admins.service';
+import { AdminsService, StaffRequester } from './admins.service';
 import { QueryTransactionsDto } from './dto/query-transactions.dto';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
@@ -33,13 +33,17 @@ export class AdminsController {
   @Patch('users/:id/verify')
   @ApiOperation({ summary: 'Vérifier un utilisateur' })
   @ApiParam({ name: 'id', type: 'integer' })
-  verifyUser(@Param('id', ParseIntPipe) id: number) { return this.svc.verifyUser(id); }
+  verifyUser(@Param('id', ParseIntPipe) id: number, @Req() req: { user: StaffRequester }) {
+    return this.svc.verifyUser(id, req.user);
+  }
 
   @RequireUserTypes(UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL)
   @Patch('users/:id/toggle-block')
   @ApiOperation({ summary: 'Bloquer/Débloquer un utilisateur' })
   @ApiParam({ name: 'id', type: 'integer' })
-  toggleBlockUser(@Param('id', ParseIntPipe) id: number) { return this.svc.toggleBlockUser(id); }
+  toggleBlockUser(@Param('id', ParseIntPipe) id: number, @Req() req: { user: StaffRequester }) {
+    return this.svc.toggleBlockUser(id, req.user);
+  }
 
   @RequireUserTypes(UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL)
   @Get('transactions')

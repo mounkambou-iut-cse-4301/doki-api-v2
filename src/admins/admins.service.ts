@@ -1,8 +1,24 @@
 import { errorDetail } from 'src/common/errors/error-detail';
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { QueryTransactionsDto } from './dto/query-transactions.dto';
 import { TransactionStatus, UserType } from 'generated/prisma';
+
+export interface StaffRequester {
+  sub: number;
+  userType: UserType;
+}
+
+export const NOT_YOUR_MEDECIN_RESPONSE = {
+  message: "Ce médecin n'est pas affilié à votre hôpital.",
+  messageE: 'This doctor is not affiliated with your hospital.',
+};
 
 // --- Helpers TZ ---
 function monthRange(year: number, month1to12: number) {
@@ -157,8 +173,27 @@ export class AdminsService {
     }
   }
 
+  /** Un hôpital n'agit que sur les médecins qui lui sont affiliés ; un admin agit sur tous. */
+  private async assertHospitalManages(
+    target: { userId: number; userType: UserType },
+    requester?: StaffRequester,
+  ): Promise<void> {
+    if (!requester || requester.userType !== UserType.HOPITAL) return;
+    const affiliated =
+      target.userType === UserType.MEDECIN &&
+      (await this.prisma.medecinHopital.findUnique({
+        where: {
+          medecinId_hopitalId: {
+            medecinId: target.userId,
+            hopitalId: requester.sub,
+          },
+        },
+      }));
+    if (!affiliated) throw new ForbiddenException(NOT_YOUR_MEDECIN_RESPONSE);
+  }
+
   /** 4) Vérifier un user */
-  async verifyUser(id: number) {
+  async verifyUser(id: number, requester?: StaffRequester) {
     try {
       const user = await this.prisma.user.findUnique({ where: { userId: id } });
       if (!user) {
@@ -167,6 +202,7 @@ export class AdminsService {
           messageE: `User ${id} not found.`,
         });
       }
+      await this.assertHospitalManages(user, requester);
       const updated = await this.prisma.user.update({
         where: { userId: id },
         data: { isVerified: true },
@@ -177,7 +213,7 @@ export class AdminsService {
         user: updated,
       };
     } catch (error) {
-      if (error instanceof NotFoundException) throw error;
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException({
         message: `Erreur vérification utilisateur : ${errorDetail(error)}`,
         messageE: `Error verifying user: ${errorDetail(error, 'en')}`,
@@ -186,7 +222,7 @@ export class AdminsService {
   }
 
   /** 5) Toggle block/unblock */
-  async toggleBlockUser(id: number) {
+  async toggleBlockUser(id: number, requester?: StaffRequester) {
     try {
       const user = await this.prisma.user.findUnique({ where: { userId: id } });
       if (!user) {
@@ -195,6 +231,7 @@ export class AdminsService {
           messageE: `User ${id} not found.`,
         });
       }
+      await this.assertHospitalManages(user, requester);
       const updated = await this.prisma.user.update({
         where: { userId: id },
         data: { isBlock: !user.isBlock },
@@ -205,7 +242,7 @@ export class AdminsService {
         user: updated,
       };
     } catch (error) {
-      if (error instanceof NotFoundException) throw error;
+      if (error instanceof HttpException) throw error;
       throw new BadRequestException({
         message: `Erreur toggle blocage : ${errorDetail(error)}`,
         messageE: `Error toggling block: ${errorDetail(error, 'en')}`,

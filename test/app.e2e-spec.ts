@@ -92,6 +92,7 @@ const prismaMock = {
   role: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   permission: { findMany: jest.fn() },
   candidature: { findUnique: jest.fn(), delete: jest.fn() },
+  medecinHopital: { findUnique: jest.fn() },
   groupePackage: {
     findUnique: jest.fn(),
     findMany: jest.fn(),
@@ -870,8 +871,6 @@ describe('Doki API (integration)', () => {
 
   describe("routes d'administration sans contrôle de rôle (phase 4a)", () => {
     const staffRoutes = [
-      ['patch', '/admins/users/3/verify'],
-      ['patch', '/admins/users/3/toggle-block'],
       ['get', '/admins/transactions'],
       ['get', '/admins/transactions/1'],
       ['get', '/admins/stats/overview'],
@@ -938,6 +937,95 @@ describe('Doki API (integration)', () => {
         .get('/admins/stats/top-doctors')
         .set('Authorization', bearer(UserType.PATIENT));
       expect([401, 403]).not.toContain(res.status);
+    });
+  });
+
+  describe('vérifier / bloquer un utilisateur', () => {
+    const routes = [
+      ['patch', '/admins/users/3/verify'],
+      ['patch', '/admins/users/3/toggle-block'],
+    ] as const;
+    // userId 3 = utilisateur ciblé ; tout autre id = utilisateur du token (guards)
+    const target = (userType: UserType) =>
+      prismaMock.user.findUnique.mockImplementation(({ where }: any) =>
+        Promise.resolve(
+          where.userId === 3
+            ? { userId: 3, userType, isBlock: false }
+            : activeUser,
+        ),
+      );
+
+    beforeEach(() => {
+      prismaMock.user.update.mockResolvedValue({ userId: 3, isBlock: true });
+    });
+
+    it.each(routes)(
+      '%s %s returns 403 for PATIENT and MEDECIN tokens',
+      async (method, path) => {
+        for (const type of [UserType.PATIENT, UserType.MEDECIN]) {
+          await request(app.getHttpServer())
+            [method](path)
+            .set('Authorization', bearer(type))
+            .expect(403);
+        }
+        expect(prismaMock.user.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(routes)(
+      '%s %s: a hospital cannot act on a médecin of another hospital',
+      async (method, path) => {
+        target(UserType.MEDECIN);
+        prismaMock.medecinHopital.findUnique.mockResolvedValue(null);
+        const res = await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.HOPITAL, 10))
+          .expect(403);
+        expect(res.body).toEqual({
+          message: "Ce médecin n'est pas affilié à votre hôpital.",
+          messageE: 'This doctor is not affiliated with your hospital.',
+        });
+        expect(prismaMock.user.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(routes)(
+      '%s %s: a hospital cannot act on a patient (403)',
+      async (method, path) => {
+        target(UserType.PATIENT);
+        await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.HOPITAL, 10))
+          .expect(403);
+        expect(prismaMock.user.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(routes)(
+      '%s %s: a hospital acts on its own médecin',
+      async (method, path) => {
+        target(UserType.MEDECIN);
+        prismaMock.medecinHopital.findUnique.mockResolvedValue({
+          medecinId: 3,
+          hopitalId: 10,
+        });
+        await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.HOPITAL, 10))
+          .expect(200);
+        expect(prismaMock.medecinHopital.findUnique).toHaveBeenCalledWith({
+          where: { medecinId_hopitalId: { medecinId: 3, hopitalId: 10 } },
+        });
+      },
+    );
+
+    it.each(routes)('%s %s: an admin acts on anyone', async (method, path) => {
+      target(UserType.PATIENT);
+      await request(app.getHttpServer())
+        [method](path)
+        .set('Authorization', bearer(UserType.ADMIN))
+        .expect(200);
+      expect(prismaMock.medecinHopital.findUnique).not.toHaveBeenCalled();
     });
   });
 

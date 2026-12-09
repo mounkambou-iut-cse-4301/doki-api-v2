@@ -4,6 +4,8 @@ import { AdminsService } from './admins.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ActiveAndVerifiedGuard } from '../auth/guards/active-verified.guard';
 
+const hopital = { sub: 7, userType: 'HOPITAL' as const };
+
 describe('AdminsController', () => {
   let controller: AdminsController;
   let svc: Record<string, jest.Mock>;
@@ -39,13 +41,13 @@ describe('AdminsController', () => {
   });
   it('should delegate verifyUser', async () => {
     svc.verifyUser.mockResolvedValue({});
-    await controller.verifyUser(1);
-    expect(svc.verifyUser).toHaveBeenCalledWith(1);
+    await controller.verifyUser(1, { user: hopital } as any);
+    expect(svc.verifyUser).toHaveBeenCalledWith(1, hopital);
   });
   it('should delegate toggleBlockUser', async () => {
     svc.toggleBlockUser.mockResolvedValue({});
-    await controller.toggleBlockUser(1);
-    expect(svc.toggleBlockUser).toHaveBeenCalledWith(1);
+    await controller.toggleBlockUser(1, { user: hopital } as any);
+    expect(svc.toggleBlockUser).toHaveBeenCalledWith(1, hopital);
   });
   it('should delegate listTransactions', async () => {
     svc.listTransactions.mockResolvedValue({ items: [] });

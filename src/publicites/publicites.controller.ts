@@ -44,12 +44,14 @@ import {
 export class PublicitesController {
   constructor(private readonly publicitesService: PublicitesService) {}
 
+  @AdminOnly()
   @Post('packages')
   @ApiCreatePackagePublicite()
   async createPackage(@Body() dto: CreatePackagePubliciteDto) {
     return this.publicitesService.createPackage(dto);
   }
 
+  @AdminOnly()
   @Patch('packages/:id')
   @ApiUpdatePackagePublicite()
   async updatePackage(

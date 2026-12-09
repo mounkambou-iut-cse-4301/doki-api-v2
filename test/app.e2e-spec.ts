@@ -881,6 +881,8 @@ describe('Doki API (integration)', () => {
       ['get', '/api/v1/retraits/admin/demandes'],
       ['patch', '/api/v1/retraits/admin/demandes/1/completer'],
       ['get', '/api/v1/publicites/admin/toutes'],
+      ['post', '/api/v1/publicites/packages'],
+      ['patch', '/api/v1/publicites/packages/1'],
       ['post', '/api/v1/settings'],
       ['patch', '/api/v1/settings'],
     ] as const;

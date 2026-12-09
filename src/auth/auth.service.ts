@@ -7,8 +7,28 @@ import { RequestResetDto } from './dto/request-reset.dto';
 import { ConfirmResetDto } from './dto/confirm-reset.dto';
 import * as bcrypt from 'bcryptjs';
 import { randomInt } from 'crypto';
+import {
+  isStaffOtpRequired,
+  STAFF_USER_TYPES,
+  USE_STAFF_LOGIN_RESPONSE,
+} from './staff-auth.constants';
 import { EmailService } from 'src/utils/email.service';
 import { UserType } from 'generated/prisma';
+
+/** Relations chargées pour construire la réponse de connexion (rôles + permissions). */
+export const USER_AUTH_INCLUDE = {
+  roles: {
+    include: {
+      role: {
+        include: {
+          permissions: {
+            include: { permission: true },
+          },
+        },
+      },
+    },
+  },
+} as const;
 
 /** Au-delà de ce nombre de codes erronés, l'OTP de réinitialisation est invalidé. */
 export const MAX_RESET_OTP_ATTEMPTS = 5;
@@ -49,25 +69,18 @@ export class AuthService {
       const phone = dto.phone?.trim();
       const userType = dto.userType;
 
+      // Bascule (STAFF_OTP_REQUIRED=true) : admin / hôpital passent par la connexion avec OTP
+      if (isStaffOtpRequired() && STAFF_USER_TYPES.includes(userType)) {
+        throw new ForbiddenException({ ...USE_STAFF_LOGIN_RESPONSE });
+      }
+
       // Chercher l'utilisateur par téléphone ET userType
       const user = await this.prisma.user.findFirst({
         where: { 
           phone,
           userType 
         },
-        include: {
-          roles: {
-            include: {
-              role: {
-                include: {
-                  permissions: {
-                    include: { permission: true },
-                  },
-                },
-              },
-            },
-          },
-        },
+        include: USER_AUTH_INCLUDE,
       });
 
       if (!user) {
@@ -99,102 +112,10 @@ export class AuthService {
         });
       }
 
-      // ✅ Rôles assignés
-      const assignedRoles = (user.roles || [])
-        .map((ur: any) => ur.role)
-        .filter(Boolean);
-
-      // ✅ SuperAdmin
-      const isSuperAdmin = assignedRoles.some(
-        (r) => r.name === 'SUPER ADMIN' || r.name === 'SUPERADMIN',
-      );
-
-      // ✅ Permissions
-      let permissions: Array<{
-        permissionId: number;
-        name: string;
-        description: string | null;
-      }> = [];
-
-      let allRoles:
-        | Array<{ roleId: number; name: string; description: string | null }>
-        | undefined;
-
-      let allPermissions:
-        | Array<{ permissionId: number; name: string; description: string | null }>
-        | undefined;
-
-      if (isSuperAdmin) {
-        const [rolesDb, permissionsDb] = await this.prisma.$transaction([
-          this.prisma.role.findMany({
-            select: { roleId: true, name: true, description: true },
-            orderBy: { name: 'asc' },
-          }),
-          this.prisma.permission.findMany({
-            select: { permissionId: true, name: true, description: true },
-            orderBy: { name: 'asc' },
-          }),
-        ]);
-
-        allRoles = rolesDb;
-        allPermissions = permissionsDb;
-        permissions = permissionsDb;
-      } else {
-        const map = new Map<
-          number,
-          { permissionId: number; name: string; description: string | null }
-        >();
-
-        for (const role of assignedRoles) {
-          for (const link of role.permissions || []) {
-            if (link.permission) {
-              map.set(link.permission.permissionId, {
-                permissionId: link.permission.permissionId,
-                name: link.permission.name,
-                description: link.permission.description ?? null,
-              });
-            }
-          }
-        }
-
-        permissions = Array.from(map.values()).sort((a, b) =>
-          a.name.localeCompare(b.name),
-        );
-      }
-
-      const payload = { 
-        sub: user.userId, 
-        phone: user.phone, 
-        userType: user.userType,
-        email: user.email 
-      };
-      const token = await this.jwt.signAsync(payload, { expiresIn: '365d' });
-
-      // ✅ sauvegarder le expotoken si entré
-      const expo = dto.expotoken?.trim();
-      if (expo) {
-        await this.prisma.user.update({
-          where: { userId: user.userId },
-          data: { expotoken: expo },
-        });
-      }
-
-      // ✅ user safe + roles + permissions
-      const userSafe = this.sanitizeUserForAuth(user, assignedRoles, permissions);
-
-      return {
-        message: 'Connexion réussie.',
-        messageE: 'Login successful.',
-        token,
-        user: userSafe,
-        roles: assignedRoles.map((r) => ({
-          roleId: r.roleId,
-          name: r.name,
-          description: r.description ?? null,
-        })),
-        permissions,
-        ...(isSuperAdmin ? { allRoles, allPermissions } : {}),
-      };
+      return await this.buildAuthResponse(user, {
+        expiresIn: '365d',
+        expotoken: dto.expotoken,
+      });
     } catch (error) {
       if (error instanceof UnauthorizedException || error instanceof ForbiddenException) throw error;
       throw new BadRequestException({
@@ -202,6 +123,119 @@ export class AuthService {
         messageE: `Login error: ${error.message}`,
       });
     }
+  }
+
+  /**
+   * Construit la réponse de connexion (token, user, rôles, permissions) — même format
+   * pour /auth/login (applis mobiles) et pour la vérification OTP admin / hôpital.
+   */
+  async buildAuthResponse(
+    user: any,
+    opts: {
+      expiresIn: string;
+      extraClaims?: Record<string, unknown>;
+      expotoken?: string;
+    },
+  ) {
+    // ✅ Rôles assignés
+    const assignedRoles = (user.roles || [])
+      .map((ur: any) => ur.role)
+      .filter(Boolean);
+
+    // ✅ SuperAdmin
+    const isSuperAdmin = assignedRoles.some(
+      (r) => r.name === 'SUPER ADMIN' || r.name === 'SUPERADMIN',
+    );
+
+    // ✅ Permissions
+    let permissions: Array<{
+      permissionId: number;
+      name: string;
+      description: string | null;
+    }> = [];
+
+    let allRoles:
+      | Array<{ roleId: number; name: string; description: string | null }>
+      | undefined;
+
+    let allPermissions:
+      | Array<{ permissionId: number; name: string; description: string | null }>
+      | undefined;
+
+    if (isSuperAdmin) {
+      const [rolesDb, permissionsDb] = await this.prisma.$transaction([
+        this.prisma.role.findMany({
+          select: { roleId: true, name: true, description: true },
+          orderBy: { name: 'asc' },
+        }),
+        this.prisma.permission.findMany({
+          select: { permissionId: true, name: true, description: true },
+          orderBy: { name: 'asc' },
+        }),
+      ]);
+
+      allRoles = rolesDb;
+      allPermissions = permissionsDb;
+      permissions = permissionsDb;
+    } else {
+      const map = new Map<
+        number,
+        { permissionId: number; name: string; description: string | null }
+      >();
+
+      for (const role of assignedRoles) {
+        for (const link of role.permissions || []) {
+          if (link.permission) {
+            map.set(link.permission.permissionId, {
+              permissionId: link.permission.permissionId,
+              name: link.permission.name,
+              description: link.permission.description ?? null,
+            });
+          }
+        }
+      }
+
+      permissions = Array.from(map.values()).sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+    }
+
+    const payload = { 
+      sub: user.userId, 
+      phone: user.phone, 
+      userType: user.userType,
+      email: user.email 
+    };
+    const token = await this.jwt.signAsync(
+      { ...payload, ...(opts.extraClaims ?? {}) },
+      { expiresIn: opts.expiresIn as any },
+    );
+
+    // ✅ sauvegarder le expotoken si entré
+    const expo = opts.expotoken?.trim();
+    if (expo) {
+      await this.prisma.user.update({
+        where: { userId: user.userId },
+        data: { expotoken: expo },
+      });
+    }
+
+    // ✅ user safe + roles + permissions
+    const userSafe = this.sanitizeUserForAuth(user, assignedRoles, permissions);
+
+    return {
+      message: 'Connexion réussie.',
+      messageE: 'Login successful.',
+      token,
+      user: userSafe,
+      roles: assignedRoles.map((r) => ({
+        roleId: r.roleId,
+        name: r.name,
+        description: r.description ?? null,
+      })),
+      permissions,
+      ...(isSuperAdmin ? { allRoles, allPermissions } : {}),
+    };
   }
 
   private getUserTypeLabel(userType: UserType, english: boolean = false): string {

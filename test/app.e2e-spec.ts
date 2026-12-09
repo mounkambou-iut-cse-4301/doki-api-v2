@@ -9,6 +9,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { PrismaService } from './../src/prisma/prisma.service';
+import { EmailService } from './../src/utils/email.service';
 import { UserType } from 'generated/prisma';
 import { JwtService } from '@nestjs/jwt';
 
@@ -24,7 +25,56 @@ const bearer = (userType: UserType, sub = 1) =>
   `Bearer ${tokenFor(userType, sub)}`;
 const activeUser = { userId: 1, isBlock: false, isVerified: true };
 
+// Aucun email réel : le code envoyé est capturé ici
+const emailMock = { sendEmail: jest.fn() };
+const lastEmailedCode = (): string => {
+  const calls = emailMock.sendEmail.mock.calls;
+  const body = String(calls[calls.length - 1][1]);
+  return /\b(\d{6})\b/.exec(body)![1];
+};
+
+// Table LoginOtp simulée en mémoire
+let loginOtps: any[] = [];
+const loginOtpMock = {
+  create: jest.fn(),
+  updateMany: jest.fn(),
+  update: jest.fn(),
+  findUnique: jest.fn(),
+};
+const installLoginOtpStore = () => {
+  loginOtps = [];
+  const matches = (row: any, where: any) =>
+    Object.entries(where).every(([k, v]) => row[k] === v);
+  loginOtpMock.create.mockImplementation(({ data }: any) => {
+    const row = {
+      id: loginOtps.length + 1,
+      attempts: 0,
+      resendCount: 0,
+      usedAt: null,
+      ...data,
+    };
+    loginOtps.push(row);
+    return Promise.resolve(row);
+  });
+  loginOtpMock.updateMany.mockImplementation(({ where, data }: any) => {
+    const rows = loginOtps.filter((r) => matches(r, where));
+    rows.forEach((r) => Object.assign(r, data));
+    return Promise.resolve({ count: rows.length });
+  });
+  loginOtpMock.update.mockImplementation(({ where, data }: any) => {
+    const row = loginOtps.find((r) => r.id === where.id);
+    Object.assign(row, data);
+    return Promise.resolve(row);
+  });
+  loginOtpMock.findUnique.mockImplementation(({ where }: any) =>
+    Promise.resolve(
+      loginOtps.find((r) => r.challengeId === where.challengeId) ?? null,
+    ),
+  );
+};
+
 const prismaMock = {
+  loginOtp: loginOtpMock,
   speciality: {
     findFirst: jest.fn(),
     findUnique: jest.fn(),
@@ -36,6 +86,7 @@ const prismaMock = {
   user: {
     findFirst: jest.fn(),
     findUnique: jest.fn(),
+    findMany: jest.fn(),
     update: jest.fn(),
   },
   role: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
@@ -61,6 +112,8 @@ describe('Doki API (integration)', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(prismaMock)
+      .overrideProvider(EmailService)
+      .useValue(emailMock)
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -80,6 +133,8 @@ describe('Doki API (integration)', () => {
     });
     // ActiveAndVerifiedGuard : utilisateur actif et vérifié par défaut
     prismaMock.user.findUnique.mockResolvedValue(activeUser);
+    emailMock.sendEmail.mockResolvedValue(true);
+    installLoginOtpStore();
   });
 
   describe('base module wiring', () => {
@@ -503,6 +558,219 @@ describe('Doki API (integration)', () => {
       prismaMock.speciality.findMany.mockResolvedValue([]);
       prismaMock.speciality.count.mockResolvedValue(0);
       await request(app.getHttpServer()).get('/specialities').expect(200);
+    });
+  });
+
+  describe('admin / hôpital login with OTP (phase 3)', () => {
+    const staffPassword = 'MotDePasse123';
+    let staffHash = '';
+    const staff = (over: Record<string, unknown> = {}) => ({
+      userId: 7,
+      firstName: 'Awa',
+      lastName: 'Admin',
+      phone: '+237690000007',
+      email: 'awa@dokita.com',
+      password: staffHash,
+      userType: UserType.ADMIN,
+      isBlock: false,
+      isVerified: true,
+      roles: [],
+      ...over,
+    });
+
+    beforeAll(async () => {
+      staffHash = await bcrypt.hash(staffPassword, 4);
+    });
+
+    afterEach(() => {
+      delete process.env.STAFF_OTP_REQUIRED;
+    });
+
+    it('admin: password -> emailed code -> token usable on admin routes', async () => {
+      prismaMock.user.findMany.mockResolvedValue([staff()]);
+
+      const step1 = await request(app.getHttpServer())
+        .post('/auth/admin/login')
+        .send({ phone: '+237690000007', password: staffPassword })
+        .expect(201);
+      expect(step1.body).toEqual({
+        message: 'Code envoyé par email.',
+        messageE: 'Code sent by email.',
+        challengeId: expect.any(String),
+        email: 'a***@dokita.com',
+        expiresInSeconds: 300,
+      });
+      expect(step1.body).not.toHaveProperty('token');
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith({
+        where: {
+          phone: '+237690000007',
+          userType: { in: [UserType.ADMIN, UserType.SUPERADMIN] },
+        },
+      });
+
+      prismaMock.user.findUnique.mockResolvedValue(staff());
+      const step2 = await request(app.getHttpServer())
+        .post('/auth/admin/verify-otp')
+        .send({ challengeId: step1.body.challengeId, otp: lastEmailedCode() })
+        .expect(201);
+      expect(step2.body).toMatchObject({
+        message: 'Connexion réussie.',
+        messageE: 'Login successful.',
+        token: expect.any(String),
+        user: { userId: 7, userType: 'ADMIN' },
+      });
+      expect(step2.body.user).not.toHaveProperty('password');
+      const claims = new JwtService().decode(step2.body.token);
+      expect(claims).toMatchObject({ sub: 7, userType: 'ADMIN', otp: true });
+      expect(claims.exp - claims.iat).toBe(8 * 3600);
+
+      // le code ne sert qu'une fois
+      await request(app.getHttpServer())
+        .post('/auth/admin/verify-otp')
+        .send({ challengeId: step1.body.challengeId, otp: lastEmailedCode() })
+        .expect(400);
+
+      // même avec la bascule active, ce token passe sur une route admin
+      process.env.STAFF_OTP_REQUIRED = 'true';
+      prismaMock.user.findUnique.mockResolvedValue(activeUser);
+      prismaMock.role.findMany.mockResolvedValue([]);
+      await request(app.getHttpServer())
+        .get('/roles')
+        .set('Authorization', `Bearer ${step2.body.token}`)
+        .expect(200);
+    });
+
+    it('hôpital: only HOPITAL accounts are looked up', async () => {
+      prismaMock.user.findMany.mockResolvedValue([]);
+      const res = await request(app.getHttpServer())
+        .post('/auth/hopital/login')
+        .send({ phone: '+237690000008', password: staffPassword })
+        .expect(401);
+      expect(res.body).toEqual({
+        message: 'Identifiants invalides.',
+        messageE: 'Invalid credentials.',
+      });
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith({
+        where: {
+          phone: '+237690000008',
+          userType: { in: [UserType.HOPITAL] },
+        },
+      });
+    });
+
+    it('a code issued for the hôpital space is refused on the admin space (400)', async () => {
+      prismaMock.user.findMany.mockResolvedValue([
+        staff({ userType: UserType.HOPITAL, phone: '+237690000009' }),
+      ]);
+      const step1 = await request(app.getHttpServer())
+        .post('/auth/hopital/login')
+        .send({ phone: '+237690000009', password: staffPassword })
+        .expect(201);
+
+      const res = await request(app.getHttpServer())
+        .post('/auth/admin/verify-otp')
+        .send({ challengeId: step1.body.challengeId, otp: lastEmailedCode() })
+        .expect(400);
+      expect(res.body).toEqual({
+        message: 'Code invalide ou expiré. Reconnectez-vous.',
+        messageE: 'Invalid or expired code. Please sign in again.',
+      });
+    });
+
+    it('wrong code returns 401', async () => {
+      prismaMock.user.findMany.mockResolvedValue([
+        staff({ phone: '+237690000010' }),
+      ]);
+      const step1 = await request(app.getHttpServer())
+        .post('/auth/admin/login')
+        .send({ phone: '+237690000010', password: staffPassword })
+        .expect(201);
+      const wrong = lastEmailedCode() === '000000' ? '111111' : '000000';
+
+      const res = await request(app.getHttpServer())
+        .post('/auth/admin/verify-otp')
+        .send({ challengeId: step1.body.challengeId, otp: wrong })
+        .expect(401);
+      expect(res.body).toEqual({
+        message: 'Code incorrect.',
+        messageE: 'Incorrect code.',
+      });
+    });
+
+    it('returns 503 when the email cannot be sent', async () => {
+      prismaMock.user.findMany.mockResolvedValue([
+        staff({ phone: '+237690000011' }),
+      ]);
+      emailMock.sendEmail.mockResolvedValue(false);
+      const res = await request(app.getHttpServer())
+        .post('/auth/admin/login')
+        .send({ phone: '+237690000011', password: staffPassword })
+        .expect(503);
+      expect(res.body).toEqual({
+        message: "Impossible d'envoyer le code par email. Réessayez.",
+        messageE: 'Could not send the code by email. Please try again.',
+      });
+    });
+
+    it('returns 400 for an invalid body', async () => {
+      await request(app.getHttpServer())
+        .post('/auth/admin/verify-otp')
+        .send({ challengeId: 'pas-un-uuid', otp: '12' })
+        .expect(400);
+    });
+
+    describe('cutover STAFF_OTP_REQUIRED=true (phase 3c)', () => {
+      beforeEach(() => {
+        process.env.STAFF_OTP_REQUIRED = 'true';
+      });
+
+      it.each([UserType.ADMIN, UserType.SUPERADMIN, UserType.HOPITAL])(
+        '/auth/login refuses %s accounts (403)',
+        async (userType) => {
+          const res = await request(app.getHttpServer())
+            .post('/auth/login')
+            .send({ phone: '+237690000012', password: 'x', userType })
+            .expect(403);
+          expect(res.body).toEqual({
+            message:
+              "Connectez-vous depuis l'espace administrateur ou hôpital (code envoyé par email).",
+            messageE:
+              'Please sign in from the admin or hospital portal (code sent by email).',
+          });
+        },
+      );
+
+      it('/auth/login still works the same for PATIENT (mobile)', async () => {
+        prismaMock.user.findFirst.mockResolvedValue(null);
+        await request(app.getHttpServer())
+          .post('/auth/login')
+          .send({
+            phone: '+237690000013',
+            password: 'x',
+            userType: UserType.PATIENT,
+          })
+          .expect(401);
+      });
+
+      it('refuses an old admin token without the otp claim (401)', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/roles')
+          .set('Authorization', bearer(UserType.ADMIN))
+          .expect(401);
+        expect(res.body).toEqual({
+          message: 'Session expirée. Reconnectez-vous.',
+          messageE: 'Session expired. Please sign in again.',
+        });
+      });
+
+      it('keeps accepting PATIENT and MEDECIN tokens (mobile apps)', async () => {
+        for (const userType of [UserType.PATIENT, UserType.MEDECIN]) {
+          const res = await request(app.getHttpServer())
+            .get('/roles')
+            .set('Authorization', bearer(userType));
+          expect(res.status).toBe(403); // passe le JWT, refusé seulement par le rôle
+        }
+      });
     });
   });
 

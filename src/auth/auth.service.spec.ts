@@ -117,18 +117,14 @@ describe('AuthService', () => {
       prisma.user.findFirst.mockResolvedValue(buildUser({ isBlock: true }));
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
-      await expect(service.login(loginDto)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(service.login(loginDto)).rejects.toThrow(ForbiddenException);
     });
 
     it('should throw ForbiddenException when user is not verified', async () => {
       prisma.user.findFirst.mockResolvedValue(buildUser({ isVerified: false }));
       (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
-      await expect(service.login(loginDto)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(service.login(loginDto)).rejects.toThrow(ForbiddenException);
     });
 
     it('should return token, user, roles, and permissions for a normal user', async () => {
@@ -273,12 +269,14 @@ describe('AuthService', () => {
       const user = buildUser();
       prisma.user.findUnique.mockResolvedValue(user);
       (bcrypt.hash as jest.Mock).mockResolvedValue('otpHashed');
-      prisma.$transaction.mockImplementation(async (fn) => fn({
-        passwordReset: {
-          updateMany: prisma.passwordReset.updateMany,
-          create: prisma.passwordReset.create,
-        },
-      }));
+      prisma.$transaction.mockImplementation(async (fn) =>
+        fn({
+          passwordReset: {
+            updateMany: prisma.passwordReset.updateMany,
+            create: prisma.passwordReset.create,
+          },
+        }),
+      );
 
       const result = await service.requestReset(dto);
 

@@ -1,4 +1,3 @@
-
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
@@ -9,13 +8,18 @@ export class EmailService {
 
   constructor(private readonly config: ConfigService) {}
 
-  async sendEmail(subject: string, message: string, toEmail: string): Promise<void> {
+  /** Renvoie true si l'email est parti, false sinon (les erreurs sont journalisées, jamais levées). */
+  async sendEmail(
+    subject: string,
+    message: string,
+    toEmail: string,
+  ): Promise<boolean> {
     const user = this.config.get<string>('EMAIL');
     const pass = this.config.get<string>('EMAIL_PASS');
 
     if (!user || !pass) {
       this.logger.error('⚠️ Email credentials missing');
-      return;
+      return false;
     }
 
     const transporter = nodemailer.createTransport({
@@ -39,8 +43,10 @@ export class EmailService {
         text: message,
       });
       this.logger.log(`✅ Email sent: ${info.response}`);
+      return true;
     } catch (err) {
       this.logger.error('❌ Email send failed', err);
+      return false;
     }
   }
 }

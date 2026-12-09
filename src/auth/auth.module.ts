@@ -4,6 +4,8 @@ import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { StaffAuthController } from './staff-auth.controller';
+import { StaffAuthService } from './staff-auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ActiveAndVerifiedGuard } from './guards/active-verified.guard';
@@ -23,8 +25,15 @@ import { EmailService } from 'src/utils/email.service';
       }),
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, PrismaService, ActiveAndVerifiedGuard, EmailService],
+  controllers: [AuthController, StaffAuthController],
+  providers: [
+    AuthService,
+    StaffAuthService,
+    JwtStrategy,
+    PrismaService,
+    ActiveAndVerifiedGuard,
+    EmailService,
+  ],
   exports: [JwtModule],
 })
 export class AuthModule {}

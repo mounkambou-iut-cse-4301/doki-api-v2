@@ -54,6 +54,7 @@ model User {
   ordonnancesM        Ordonance[]      @relation("MedecinOrdonnances")
   ordonnancesP        Ordonance[]      @relation("PatientOrdonnances")
   PasswordReset       PasswordReset[]
+  loginOtps           LoginOtp[]
   planningsHopital    Planning[]       @relation("HopitalPlannings")
   plannings           Planning[]
   publicitesAnnonceur   Publicite[] @relation("PubliciteAnnonceurPlateforme")
@@ -620,6 +621,30 @@ model PasswordReset {
   user      User      @relation(fields: [userId], references: [userId])
 
   @@index([userId], map: "PasswordReset_userId_fkey")
+}
+
+/// Code OTP de connexion des comptes admin / hôpital (2e étape après le mot de passe)
+model LoginOtp {
+  id          Int        @id @default(autoincrement())
+  challengeId String     @unique @db.VarChar(64)
+  userId      Int
+  scope       LoginScope
+  otpHash     String
+  expiresAt   DateTime
+  /// Codes erronés ; au-delà du maximum, le défi est invalidé
+  attempts    Int        @default(0)
+  resendCount Int        @default(0)
+  lastSentAt  DateTime   @default(now())
+  usedAt      DateTime?
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum LoginScope {
+  ADMIN
+  HOPITAL
 }
 
 model Category {

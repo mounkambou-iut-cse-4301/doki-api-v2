@@ -156,6 +156,7 @@
 
 // }
 // src/messageries/messageries.controller.ts
+import { Authenticated } from 'src/auth/decorators/authenticated.decorator';
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { MessageriesService } from './messageries.service';
@@ -180,7 +181,8 @@ import {
 @ApiTags('messageries (DM)')
 @Controller('messageries')
 @ApiBearerAuth('JWT-auth')
-// @UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+// JWT obligatoire, compte bloqué refusé (403)
+@Authenticated()
 export class MessageriesController {
   constructor(private readonly svc: MessageriesService) {}
 

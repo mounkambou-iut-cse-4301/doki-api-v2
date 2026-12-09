@@ -425,7 +425,7 @@ describe('Doki API (integration)', () => {
       expect(res.body).toHaveProperty('openapi');
     });
 
-    it.each(['/ordonances', '/suivis'])(
+    it.each(['/ordonances', '/suivis', '/messageries/conversations'])(
       'documents 401 and the blocked-account 403 on %s',
       async (path) => {
         const res = await request(app.getHttpServer())
@@ -822,7 +822,6 @@ describe('Doki API (integration)', () => {
     // tant que logs/route-audit ne montre pas le contraire (voir AGENTS.md).
     it.each([
       ['get', '/cas-difficiles'],
-      ['get', '/messageries/conversations'],
       ['get', '/stats/medecin/1'],
       ['get', '/specialities'],
       ['get', '/categories'],
@@ -1324,6 +1323,18 @@ describe('Doki API (integration)', () => {
       ['post', '/suivis'],
       ['patch', '/suivis/1'],
       ['delete', '/suivis/1'],
+      ['post', '/messageries/messages'],
+      ['get', '/messageries/conversations'],
+      ['get', '/messageries/conversations/1'],
+      ['get', '/messageries/conversations/1/messages'],
+      ['patch', '/messageries/conversations/1/read'],
+      ['get', '/messageries/unread-overview'],
+      ['post', '/messageries/fiches/requests'],
+      ['post', '/messageries/fiches/responses'],
+      ['get', '/messageries/fiches/responses/by-conversation/1'],
+      ['get', '/messageries/fiches/responses/by-conversation/1/fiches/1'],
+      ['get', '/messageries/fiches/summary-mistidracs/by-conversation/1'],
+      ['post', '/messageries/explain-question'],
     ] as const;
 
     it.each(protectedRoutes)(

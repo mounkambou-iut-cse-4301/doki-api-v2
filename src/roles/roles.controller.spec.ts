@@ -1,3 +1,6 @@
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { RolesController } from './roles.controller';
 import { RolesService } from './roles.service';
@@ -18,7 +21,15 @@ describe('RolesController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [RolesController],
       providers: [{ provide: RolesService, useValue: svc }],
-    }).compile();
+    })
+      // Guards testés en e2e (test/app.e2e-spec.ts) ; ici on teste la délégation
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(ActiveAndVerifiedGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(RolesController);
   });

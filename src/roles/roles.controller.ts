@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import {
   Body,
   Controller,
@@ -23,7 +24,7 @@ import { UpdateRoleDto } from './dto/update-role.dto';
 
 @ApiTags('roles')
 @ApiBearerAuth('JWT-auth')
-// @UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+@AdminOnly()
 @Controller('roles')
 export class RolesController {
   constructor(private readonly svc: RolesService) {}

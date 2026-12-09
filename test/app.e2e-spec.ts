@@ -10,6 +10,19 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { UserType } from 'generated/prisma';
+import { JwtService } from '@nestjs/jwt';
+
+// Valeur factice : les tests ne dépendent pas de .env (ConfigModule ne l'écrase pas)
+process.env.JWT_SECRET = 'e2e-jwt-secret-factice';
+
+const tokenFor = (userType: UserType, sub = 1) =>
+  new JwtService().sign(
+    { sub, phone: '+237600000000', userType },
+    { secret: process.env.JWT_SECRET },
+  );
+const bearer = (userType: UserType, sub = 1) =>
+  `Bearer ${tokenFor(userType, sub)}`;
+const activeUser = { userId: 1, isBlock: false, isVerified: true };
 
 const prismaMock = {
   speciality: {
@@ -25,7 +38,7 @@ const prismaMock = {
     findUnique: jest.fn(),
     update: jest.fn(),
   },
-  role: { findMany: jest.fn() },
+  role: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   permission: { findMany: jest.fn() },
   $transaction: jest.fn((arg: any) => {
     if (typeof arg === 'function') return arg(prismaMock);
@@ -60,7 +73,13 @@ describe('Doki API (integration)', () => {
   });
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    prismaMock.$transaction.mockImplementation((arg: any) => {
+      if (typeof arg === 'function') return arg(prismaMock);
+      return Promise.all(arg);
+    });
+    // ActiveAndVerifiedGuard : utilisateur actif et vérifié par défaut
+    prismaMock.user.findUnique.mockResolvedValue(activeUser);
   });
 
   describe('base module wiring', () => {
@@ -99,15 +118,11 @@ describe('Doki API (integration)', () => {
     it('returns 404 when the speciality does not exist', async () => {
       prismaMock.speciality.findUnique.mockResolvedValue(null);
 
-      await request(app.getHttpServer())
-        .get('/specialities/999')
-        .expect(404);
+      await request(app.getHttpServer()).get('/specialities/999').expect(404);
     });
 
     it('rejects a non-numeric id with 400 (ParseIntPipe)', async () => {
-      await request(app.getHttpServer())
-        .get('/specialities/abc')
-        .expect(400);
+      await request(app.getHttpServer()).get('/specialities/abc').expect(400);
     });
   });
 
@@ -129,6 +144,7 @@ describe('Doki API (integration)', () => {
 
       const res = await request(app.getHttpServer())
         .post('/specialities')
+        .set('Authorization', bearer(UserType.ADMIN))
         .send(validBody)
         .expect(201);
 
@@ -144,6 +160,7 @@ describe('Doki API (integration)', () => {
 
       await request(app.getHttpServer())
         .post('/specialities')
+        .set('Authorization', bearer(UserType.ADMIN))
         .send(validBody)
         .expect(409);
     });
@@ -151,8 +168,98 @@ describe('Doki API (integration)', () => {
     it('returns 400 for an invalid payload (validation pipe)', async () => {
       await request(app.getHttpServer())
         .post('/specialities')
+        .set('Authorization', bearer(UserType.ADMIN))
         .send({ name: '' })
         .expect(400);
+    });
+
+    it('returns 401 without a token', async () => {
+      await request(app.getHttpServer())
+        .post('/specialities')
+        .send(validBody)
+        .expect(401);
+      expect(prismaMock.speciality.create).not.toHaveBeenCalled();
+    });
+
+    it.each([UserType.PATIENT, UserType.MEDECIN, UserType.HOPITAL])(
+      'returns 403 for a %s token',
+      async (userType) => {
+        const res = await request(app.getHttpServer())
+          .post('/specialities')
+          .set('Authorization', bearer(userType))
+          .send(validBody)
+          .expect(403);
+        expect(res.body).toMatchObject({
+          message: "Vous n'avez pas les droits pour cette action.",
+          messageE: 'You do not have permission for this action.',
+        });
+        expect(prismaMock.speciality.create).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('admin-only routes (phase 1)', () => {
+    it.each([
+      ['post', '/roles'],
+      ['get', '/roles'],
+      ['post', '/role-permissions/assign'],
+      ['get', '/permissions'],
+      ['post', '/users/signup/admin'],
+      ['post', '/users/3/roles'],
+      ['post', '/categories'],
+      ['post', '/videos'],
+    ] as const)('%s %s returns 401 without a token', async (method, path) => {
+      await request(app.getHttpServer())[method](path).send({}).expect(401);
+    });
+
+    it.each([
+      ['post', '/roles'],
+      ['post', '/role-permissions/assign'],
+      ['post', '/users/signup/admin'],
+      ['post', '/users/3/roles'],
+    ] as const)(
+      '%s %s returns 403 for a PATIENT token',
+      async (method, path) => {
+        await request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer(UserType.PATIENT))
+          .send({ roleId: 1 })
+          .expect(403);
+      },
+    );
+
+    it('lets an ADMIN through the guards (GET /roles reaches the service)', async () => {
+      prismaMock.role.findMany.mockResolvedValue([]);
+      await request(app.getHttpServer())
+        .get('/roles')
+        .set('Authorization', bearer(UserType.ADMIN))
+        .expect(200);
+      expect(prismaMock.role.findMany).toHaveBeenCalled();
+    });
+
+    it('refuses isSuperAdmin from a simple admin (403)', async () => {
+      prismaMock.user.findUnique
+        .mockResolvedValueOnce(activeUser) // ActiveAndVerifiedGuard
+        .mockResolvedValueOnce({ userType: UserType.ADMIN, roles: [] }); // demandeur
+      const res = await request(app.getHttpServer())
+        .post('/users/signup/admin')
+        .set('Authorization', bearer(UserType.ADMIN, 2))
+        .send({
+          firstName: 'Eve',
+          lastName: 'Test',
+          sex: 'FEMALE',
+          email: 'eve@test.com',
+          phone: '+237611111111',
+          password: 'secret123',
+          isSuperAdmin: true,
+        })
+        .expect(403);
+      expect(res.body).toEqual({
+        message:
+          'Seul un super administrateur peut créer un super administrateur ou attribuer ce rôle.',
+        messageE:
+          'Only a super admin can create a super admin or grant this role.',
+      });
     });
   });
 

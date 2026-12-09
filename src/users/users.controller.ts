@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import {
   Body,
   Controller,
@@ -7,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
   ValidationPipe,
 } from '@nestjs/common';
@@ -91,34 +93,39 @@ export class UsersController {
     return this.svc.findOne(id);
   }
 
+  @AdminOnly()
   @Post('signup/admin')
-@ApiOperation({ summary: 'Créer un administrateur avec ses rôles (roleIds)' })
-@ApiResponse({ status: 201, description: 'Administrateur créé.' })
-signupAdmin(@Body() dto: CreateAdminDto) {
-  return this.svc.signupAdmin(dto);
-}
+  @ApiOperation({
+    summary: 'Créer un administrateur avec ses rôles (roleIds)',
+    description:
+      'Réservé aux administrateurs. Seul un super admin peut créer un SUPERADMIN ou attribuer un rôle super admin.',
+  })
+  @ApiResponse({ status: 201, description: 'Administrateur créé.' })
+  signupAdmin(@Req() req: any, @Body() dto: CreateAdminDto) {
+    return this.svc.signupAdmin(dto, req.user.sub);
+  }
 
-@ApiBearerAuth('JWT-auth')
-@UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+@AdminOnly()
 @Post(':id/roles')
 @ApiOperation({ summary: 'Attribuer un rôle à un administrateur (par roleId)' })
 @ApiParam({ name: 'id', type: 'integer' })
 addRoleToAdmin(
+  @Req() req: any,
   @Param('id', ParseIntPipe) id: number,
   @Body() dto: UpdateUserRoleDto,
 ) {
-  return this.svc.addRoleToAdmin(id, dto.roleId);
+  return this.svc.addRoleToAdmin(id, dto.roleId, req.user.sub);
 }
 
-@ApiBearerAuth('JWT-auth')
-@UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+@AdminOnly()
 @Post(':id/roles/remove')
 @ApiOperation({ summary: 'Retirer un rôle à un administrateur (par roleId)' })
 @ApiParam({ name: 'id', type: 'integer' })
 removeRoleFromAdmin(
+  @Req() req: any,
   @Param('id', ParseIntPipe) id: number,
   @Body() dto: UpdateUserRoleDto,
 ) {
-  return this.svc.removeRoleFromAdmin(id, dto.roleId);
+  return this.svc.removeRoleFromAdmin(id, dto.roleId, req.user.sub);
 }
 }

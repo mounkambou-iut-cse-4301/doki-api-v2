@@ -1,7 +1,9 @@
+import { isSuperAdminRoleName, isSuperAdminUser, SUPER_ADMIN_ROLE_NAMES } from 'src/auth/super-admin';
 
 import {
   Injectable,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
@@ -808,8 +810,27 @@ async findOne(id: number) {
   }
 }
   // 7. SIGNUP ADMIN
-  async signupAdmin(dto: CreateAdminDto) {
+  async signupAdmin(dto: CreateAdminDto, requesterId: number) {
     try {
+      // Anti-escalade : seul un super admin crée un SUPERADMIN ou donne un rôle super admin
+      const requestedSuperRole = dto.roleIds?.length
+        ? await this.prisma.role.findFirst({
+            where: {
+              roleId: { in: dto.roleIds },
+              name: { in: SUPER_ADMIN_ROLE_NAMES },
+            },
+          })
+        : null;
+      if (
+        (dto.isSuperAdmin || requestedSuperRole) &&
+        !(await isSuperAdminUser(this.prisma, requesterId))
+      ) {
+        throw new ForbiddenException({
+        message: 'Seul un super administrateur peut créer un super administrateur ou attribuer ce rôle.',
+        messageE: 'Only a super admin can create a super admin or grant this role.',
+      });
+      }
+
       const userType = dto.isSuperAdmin ? UserType.SUPERADMIN : UserType.ADMIN;
       
       // Vérifier l'unicité pour le type ADMIN/SUPERADMIN
@@ -851,7 +872,7 @@ async findOne(id: number) {
 
       return this.findOne(admin.userId);
     } catch (error) {
-      if (error instanceof ConflictException) throw error;
+      if (error instanceof ConflictException || error instanceof ForbiddenException) throw error;
       throw new BadRequestException({
         message: `Erreur création administrateur : ${error.message}`,
         messageE: `Error creating admin: ${error.message}`,
@@ -860,7 +881,7 @@ async findOne(id: number) {
   }
 
   // 8. AJOUTER UN RÔLE À UN ADMIN
-  async addRoleToAdmin(userId: number, roleId: number) {
+  async addRoleToAdmin(userId: number, roleId: number, requesterId: number) {
     const user = await this.prisma.user.findUnique({ where: { userId } });
     if (!user || (user.userType !== UserType.ADMIN && user.userType !== UserType.SUPERADMIN)) {
       throw new BadRequestException({
@@ -874,6 +895,13 @@ async findOne(id: number) {
       throw new NotFoundException({
         message: `Rôle d'ID ${roleId} introuvable.`,
         messageE: `Role with ID ${roleId} not found.`,
+      });
+    }
+
+    if (isSuperAdminRoleName(role.name) && !(await isSuperAdminUser(this.prisma, requesterId))) {
+      throw new ForbiddenException({
+        message: 'Seul un super administrateur peut créer un super administrateur ou attribuer ce rôle.',
+        messageE: 'Only a super admin can create a super admin or grant this role.',
       });
     }
 
@@ -895,12 +923,19 @@ async findOne(id: number) {
   }
 
   // 9. RETIRER UN RÔLE À UN ADMIN
-  async removeRoleFromAdmin(userId: number, roleId: number) {
+  async removeRoleFromAdmin(userId: number, roleId: number, requesterId: number) {
     const role = await this.prisma.role.findUnique({ where: { roleId } });
     if (!role) {
       throw new NotFoundException({
         message: `Rôle d'ID ${roleId} introuvable.`,
         messageE: `Role with ID ${roleId} not found.`,
+      });
+    }
+
+    if (isSuperAdminRoleName(role.name) && !(await isSuperAdminUser(this.prisma, requesterId))) {
+      throw new ForbiddenException({
+        message: 'Seul un super administrateur peut créer un super administrateur ou attribuer ce rôle.',
+        messageE: 'Only a super admin can create a super admin or grant this role.',
       });
     }
 

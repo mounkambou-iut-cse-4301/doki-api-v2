@@ -1,3 +1,6 @@
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
@@ -7,11 +10,24 @@ describe('VideosController', () => {
   let svc: Record<string, jest.Mock>;
 
   beforeEach(async () => {
-    svc = { create: jest.fn(), update: jest.fn(), findAll: jest.fn(), findOne: jest.fn() };
+    svc = {
+      create: jest.fn(),
+      update: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+    };
     const module: TestingModule = await Test.createTestingModule({
       controllers: [VideosController],
       providers: [{ provide: VideosService, useValue: svc }],
-    }).compile();
+    })
+      // Guards testés en e2e (test/app.e2e-spec.ts) ; ici on teste la délégation
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(ActiveAndVerifiedGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     controller = module.get(VideosController);
   });
 

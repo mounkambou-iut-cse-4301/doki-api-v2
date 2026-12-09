@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { RolePermissionsService } from './role-permissions.service';
@@ -6,7 +7,7 @@ import { RemoveRolePermissionsDto } from './dto/remove-role-permissions.dto';
 
 @ApiTags('role-permissions')
 @ApiBearerAuth('JWT-auth')
-// @UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+@AdminOnly()
 @Controller('role-permissions')
 export class RolePermissionsController {
   constructor(private readonly svc: RolePermissionsService) {}

@@ -1,3 +1,4 @@
+import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   ConflictException,
@@ -24,7 +25,7 @@ const makePrisma = () => ({
     findMany: jest.fn(),
     count: jest.fn(),
   },
-  role: { findMany: jest.fn(), findUnique: jest.fn() },
+  role: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   userRole: {
     createMany: jest.fn(),
     upsert: jest.fn(),
@@ -717,7 +718,7 @@ describe('UsersService', () => {
         feedbacksPat: [],
       });
 
-      const result = await service.signupAdmin(adminDto);
+      const result = await service.signupAdmin(adminDto, 1);
 
       expect(prisma.user.create).toHaveBeenCalledTimes(1);
       expect(prisma.userRole.createMany).not.toHaveBeenCalled();
@@ -743,7 +744,7 @@ describe('UsersService', () => {
         feedbacksPat: [],
       });
 
-      await service.signupAdmin({ ...adminDto, roleIds: [1, 2] });
+      await service.signupAdmin({ ...adminDto, roleIds: [1, 2] }, 1);
 
       expect(prisma.role.findMany).toHaveBeenCalledWith({
         where: { roleId: { in: [1, 2] } },
@@ -773,7 +774,7 @@ describe('UsersService', () => {
         feedbacksPat: [],
       });
 
-      await service.signupAdmin({ ...adminDto, isSuperAdmin: true });
+      await service.signupAdmin({ ...adminDto, isSuperAdmin: true }, 1);
 
       expect(prisma.user.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -786,7 +787,7 @@ describe('UsersService', () => {
     it('should throw ConflictException on duplicate email', async () => {
       prisma.user.findFirst.mockResolvedValueOnce({ userId: 99 });
 
-      await expect(service.signupAdmin(adminDto)).rejects.toThrow(
+      await expect(service.signupAdmin(adminDto, 1)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -796,7 +797,7 @@ describe('UsersService', () => {
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({ userId: 99 });
 
-      await expect(service.signupAdmin(adminDto)).rejects.toThrow(
+      await expect(service.signupAdmin(adminDto, 1)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -804,7 +805,7 @@ describe('UsersService', () => {
     it('should throw BadRequestException on generic error', async () => {
       prisma.user.findFirst.mockRejectedValue(new Error('DB failure'));
 
-      await expect(service.signupAdmin(adminDto)).rejects.toThrow(
+      await expect(service.signupAdmin(adminDto, 1)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -820,7 +821,7 @@ describe('UsersService', () => {
       prisma.role.findUnique.mockResolvedValue({ roleId: 1, name: 'editor' });
       prisma.userRole.upsert.mockResolvedValue({});
 
-      const result = await service.addRoleToAdmin(3, 1);
+      const result = await service.addRoleToAdmin(3, 1, 1);
 
       expect(prisma.userRole.upsert).toHaveBeenCalled();
       expect(result).toEqual({
@@ -836,7 +837,7 @@ describe('UsersService', () => {
         userType: UserType.PATIENT,
       });
 
-      await expect(service.addRoleToAdmin(5, 1)).rejects.toThrow(
+      await expect(service.addRoleToAdmin(5, 1, 1)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -844,7 +845,7 @@ describe('UsersService', () => {
     it('should throw BadRequestException if user not found', async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.addRoleToAdmin(999, 1)).rejects.toThrow(
+      await expect(service.addRoleToAdmin(999, 1, 1)).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -856,7 +857,7 @@ describe('UsersService', () => {
       });
       prisma.role.findUnique.mockResolvedValue(null);
 
-      await expect(service.addRoleToAdmin(3, 999)).rejects.toThrow(
+      await expect(service.addRoleToAdmin(3, 999, 1)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -869,7 +870,7 @@ describe('UsersService', () => {
       prisma.role.findUnique.mockResolvedValue({ roleId: 2 });
       prisma.userRole.upsert.mockResolvedValue({});
 
-      const result = await service.addRoleToAdmin(4, 2);
+      const result = await service.addRoleToAdmin(4, 2, 1);
 
       expect(result).toEqual({
         message: 'Rôle attribué.',
@@ -880,12 +881,124 @@ describe('UsersService', () => {
   });
 
   // ─────────────────────── removeRoleFromAdmin ───────────────────────
+  describe('anti-escalade super admin', () => {
+    const adminDto = {
+      firstName: 'Admin',
+      lastName: 'User',
+      sex: Sex.MALE,
+      email: 'admin@test.com',
+      phone: '+237622222222',
+      password: 'secret123',
+    };
+    const simpleAdmin = { userType: UserType.ADMIN, roles: [] };
+    const superAdmin = { userType: UserType.SUPERADMIN, roles: [] };
+    const superRole = { roleId: 9, name: 'SUPER ADMIN' };
+
+    it('refuses isSuperAdmin when the requester is a simple admin (403)', async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(simpleAdmin);
+
+      await expect(
+        service.signupAdmin({ ...adminDto, isSuperAdmin: true } as any, 2),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a SUPER ADMIN roleId when the requester is a simple admin (403)', async () => {
+      prisma.role.findFirst.mockResolvedValueOnce(superRole);
+      prisma.user.findUnique.mockResolvedValueOnce(simpleAdmin);
+
+      await expect(
+        service.signupAdmin({ ...adminDto, roleIds: [9] } as any, 2),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('lets a super admin (userType SUPERADMIN) create a super admin', async () => {
+      prisma.user.findUnique
+        .mockResolvedValueOnce(superAdmin)
+        .mockResolvedValue({
+          userId: 4,
+          firstName: 'Admin',
+          lastName: 'User',
+          userType: UserType.SUPERADMIN,
+          speciality: null,
+          favoritesMed: [],
+          favoritesPat: [],
+          roles: [],
+          plannings: [],
+          soldes: [],
+          feedbacksMed: [],
+          feedbacksPat: [],
+        });
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({ userId: 4 });
+
+      await service.signupAdmin({ ...adminDto, isSuperAdmin: true } as any, 1);
+
+      expect(prisma.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ userType: UserType.SUPERADMIN }),
+        }),
+      );
+    });
+
+    it('lets an admin holding the SUPER ADMIN role create a super admin', async () => {
+      prisma.user.findUnique
+        .mockResolvedValueOnce({
+          userType: UserType.ADMIN,
+          roles: [{ role: { name: 'SUPER ADMIN' } }],
+        })
+        .mockResolvedValue({
+          userId: 4,
+          firstName: 'Admin',
+          lastName: 'User',
+          userType: UserType.SUPERADMIN,
+          speciality: null,
+          favoritesMed: [],
+          favoritesPat: [],
+          roles: [],
+          plannings: [],
+          soldes: [],
+          feedbacksMed: [],
+          feedbacksPat: [],
+        });
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({ userId: 4 });
+
+      await service.signupAdmin({ ...adminDto, isSuperAdmin: true } as any, 1);
+
+      expect(prisma.user.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses to grant the SUPER ADMIN role from a simple admin (403)', async () => {
+      prisma.user.findUnique
+        .mockResolvedValueOnce({ userId: 3, userType: UserType.ADMIN })
+        .mockResolvedValueOnce(simpleAdmin);
+      prisma.role.findUnique.mockResolvedValue(superRole);
+
+      await expect(service.addRoleToAdmin(3, 9, 2)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.userRole.upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuses to remove the SUPER ADMIN role from a simple admin (403)', async () => {
+      prisma.role.findUnique.mockResolvedValue(superRole);
+      prisma.user.findUnique.mockResolvedValueOnce(simpleAdmin);
+
+      await expect(service.removeRoleFromAdmin(3, 9, 2)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(prisma.userRole.delete).not.toHaveBeenCalled();
+    });
+  });
+
   describe('removeRoleFromAdmin', () => {
     it('should remove a role from an admin successfully', async () => {
       prisma.role.findUnique.mockResolvedValue({ roleId: 1 });
       prisma.userRole.delete.mockResolvedValue({});
 
-      const result = await service.removeRoleFromAdmin(3, 1);
+      const result = await service.removeRoleFromAdmin(3, 1, 1);
 
       expect(prisma.userRole.delete).toHaveBeenCalledWith({
         where: { userId_roleId: { userId: 3, roleId: 1 } },
@@ -896,7 +1009,7 @@ describe('UsersService', () => {
     it('should throw NotFoundException if role not found', async () => {
       prisma.role.findUnique.mockResolvedValue(null);
 
-      await expect(service.removeRoleFromAdmin(3, 999)).rejects.toThrow(
+      await expect(service.removeRoleFromAdmin(3, 999, 1)).rejects.toThrow(
         NotFoundException,
       );
     });

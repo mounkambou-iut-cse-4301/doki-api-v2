@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import { Controller, Get, Param, ParseIntPipe, Post, Body, Patch, Query } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -38,12 +39,14 @@ export class CategoriesController {
   }
 
   // POST /categories
+  @AdminOnly()
   @Post()
   create(@Body() dto: CreateCategoryDto) {
     return this.service.create(dto);
   }
 
   // PATCH /categories/:id
+  @AdminOnly()
   @Patch(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateCategoryDto) {
     return this.service.update(id, dto);

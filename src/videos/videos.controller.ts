@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import { Controller, Post, Patch, Get, Body, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiParam, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { VideosService } from './videos.service';
@@ -14,12 +15,16 @@ import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 export class VideosController {
   constructor(private readonly svc: VideosService) {}
 
+  @AdminOnly()
+
   @Post()
   @ApiOperation({ summary: 'Créer une vidéo' })
   @ApiResponse({ status: 201, description: 'Vidéo créée.' })
   create(@Body() dto: CreateVideoDto) {
     return this.svc.create(dto);
   }
+
+  @AdminOnly()
 
   @Patch(':id')
   @ApiOperation({ summary: 'Mettre à jour une vidéo' })

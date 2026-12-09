@@ -12,7 +12,10 @@
   .env.example, et tu me dis laquelle remplir. Les tests utilisent des valeurs factices.
 - IMPORTANT : ne modifie ni ne supprime jamais un dossier existant de prisma/migrations/. Modifie
   prisma/schema.prisma puis crée une migration avec `npx prisma migrate dev --name <nom>` ; pas de `prisma db push`.
-- IMPORTANT : /api-docs n'est jamais accessible sans identifiants (voir section API/Swagger).
+- IMPORTANT : les applis patient et médecin sont en production et ne peuvent pas être mises à jour. Ne change ni
+  le chemin, ni le body attendu, ni le format de réponse d'une route qu'elles appellent ; ne ferme une route
+  qu'elles appellent que si `node scripts/route-audit-report.js` montre que tous leurs appels ont un token valide.
+  Les fronts admin (adminDokita-v2) et hôpital (hopitalDokita-v2) peuvent, eux, être modifiés.
 
 ## Commandes
 - `npm run start:dev` : serveur en watch (port PORT, sinon 3007).
@@ -27,6 +30,8 @@
 - Tout changement de prisma/schema.prisma est livré avec son dossier de migration.
 
 ## API / Swagger
+- Une route réservée à des types d'utilisateur utilise `@AdminOnly()` ou `@RequireUserTypes(...)`
+  (src/auth/decorators/roles.decorator.ts), jamais un contrôle de userType écrit à la main dans le contrôleur.
 - La doc d'une route vit dans src/<module>/decorators/api-<module>.decorator.ts (applyDecorators avec
   ApiOperation, ApiBody, ApiResponse) ; le contrôleur appelle ce décorateur. Si le dossier n'existe pas, crée-le.
 - Chaque route documente TOUS les statuts qu'elle peut renvoyer (200 ou 201, 400, 401, 403, 404, 409, 500, 503

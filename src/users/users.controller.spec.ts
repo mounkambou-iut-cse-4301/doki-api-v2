@@ -119,9 +119,12 @@ describe('UsersController', () => {
       const dto = { firstName: 'Admin', email: 'a@test.com', roleIds: [1] };
       svc.signupAdmin.mockResolvedValue({ userId: 3 });
 
-      const result = await controller.signupAdmin(dto as any);
+      const result = await controller.signupAdmin(
+        { user: { sub: 1 } },
+        dto as any,
+      );
 
-      expect(svc.signupAdmin).toHaveBeenCalledWith(dto);
+      expect(svc.signupAdmin).toHaveBeenCalledWith(dto, 1);
       expect(result).toEqual({ userId: 3 });
     });
   });
@@ -135,9 +138,13 @@ describe('UsersController', () => {
         roleId: 5,
       });
 
-      const result = await controller.addRoleToAdmin(3, dto as any);
+      const result = await controller.addRoleToAdmin(
+        { user: { sub: 1 } },
+        3,
+        dto as any,
+      );
 
-      expect(svc.addRoleToAdmin).toHaveBeenCalledWith(3, 5);
+      expect(svc.addRoleToAdmin).toHaveBeenCalledWith(3, 5, 1);
       expect(result).toEqual({
         message: 'Rôle attribué.',
         userId: 3,
@@ -155,9 +162,13 @@ describe('UsersController', () => {
         roleId: 5,
       });
 
-      const result = await controller.removeRoleFromAdmin(3, dto as any);
+      const result = await controller.removeRoleFromAdmin(
+        { user: { sub: 1 } },
+        3,
+        dto as any,
+      );
 
-      expect(svc.removeRoleFromAdmin).toHaveBeenCalledWith(3, 5);
+      expect(svc.removeRoleFromAdmin).toHaveBeenCalledWith(3, 5, 1);
       expect(result).toEqual({ message: 'Rôle retiré.', userId: 3, roleId: 5 });
     });
   });

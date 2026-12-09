@@ -1,3 +1,4 @@
+import { AdminOnly } from 'src/auth/decorators/roles.decorator';
 import {
   Body,
   Controller,
@@ -23,6 +24,8 @@ import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 export class SpecialitiesController {
   constructor(private readonly specialityService: SpecialitiesService) {}
 
+  @AdminOnly()
+
   @Post()
   @ApiOperation({ summary: 'Créer une nouvelle spécialité' })
   @ApiResponse({
@@ -33,6 +36,8 @@ export class SpecialitiesController {
   create(@Body() dto: CreateSpecialityDto) {
     return this.specialityService.createSpecialy(dto);
   }
+
+  @AdminOnly()
 
   @Patch(':id')
   @ApiOperation({ summary: 'Mettre à jour une spécialité' })

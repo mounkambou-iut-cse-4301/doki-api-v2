@@ -1,6 +1,7 @@
 // src/security/throttling.ts
 // Rate limiting compatible avec les applis mobiles en production :
-// - "default" : limite large par IP (beaucoup d'utilisateurs mobiles partagent une IP opérateur) ;
+// - "default" : limite globale par IP, DÉSACTIVÉE tant que THROTTLE_GLOBAL_LIMIT n'est pas défini
+//   (beaucoup d'utilisateurs mobiles peuvent partager une IP opérateur : on ne l'active qu'avec des chiffres) ;
 // - "auth" / "authAccount" : limites strictes, uniquement sur les routes marquées @AuthThrottle(),
 //   par IP + identifiant (téléphone/email) et par identifiant seul (contre la force brute répartie).
 import {
@@ -53,16 +54,17 @@ export function identifierOf(req: Record<string, any>): string {
     .slice(0, 120);
 }
 
-const envNumber = (key: string, fallback: number) => () => {
-  const n = Number(process.env[key]);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
+const globalLimit = (): number => {
+  const n = Number(process.env.THROTTLE_GLOBAL_LIMIT);
+  return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
 export const THROTTLERS: ThrottlerOptions[] = [
   {
     name: 'default',
     ttl: MINUTE,
-    limit: envNumber('THROTTLE_GLOBAL_LIMIT', 600),
+    limit: () => globalLimit() || Number.MAX_SAFE_INTEGER,
+    skipIf: () => globalLimit() === 0,
     getTracker: ipOf,
   },
   {

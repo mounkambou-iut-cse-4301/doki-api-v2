@@ -262,7 +262,6 @@ describe('Doki API (integration)', () => {
       ['post', '/users/signup/admin'],
       ['post', '/users/3/roles'],
       ['post', '/categories'],
-      ['post', '/videos'],
     ] as const)('%s %s returns 401 without a token', async (method, path) => {
       await request(app.getHttpServer())[method](path).send({}).expect(401);
     });
@@ -771,6 +770,64 @@ describe('Doki API (integration)', () => {
           expect(res.status).toBe(403); // passe le JWT, refusé seulement par le rôle
         }
       });
+    });
+  });
+
+  describe('compatibilité applis mobiles (patient / médecin)', () => {
+    afterEach(() => {
+      delete process.env.THROTTLE_GLOBAL_LIMIT;
+    });
+
+    // Routes appelées sans preuve qu'un token est envoyé : elles restent ouvertes
+    // tant que logs/route-audit ne montre pas le contraire (voir AGENTS.md).
+    it.each([
+      ['get', '/ordonances'],
+      ['get', '/suivis'],
+      ['get', '/cas-difficiles'],
+      ['get', '/messageries/conversations'],
+      ['get', '/stats/medecin/1'],
+      ['get', '/specialities'],
+      ['get', '/categories'],
+      ['get', '/videos'],
+    ] as const)(
+      '%s %s is not blocked by auth (no token)',
+      async (method, path) => {
+        const res = await request(app.getHttpServer())[method](path);
+        expect([401, 403, 429]).not.toContain(res.status);
+      },
+    );
+
+    it('no global rate limit while THROTTLE_GLOBAL_LIMIT is not set (shared mobile IP)', async () => {
+      prismaMock.speciality.findMany.mockResolvedValue([]);
+      prismaMock.speciality.count.mockResolvedValue(0);
+      for (let i = 0; i < 60; i++) {
+        await request(app.getHttpServer())
+          .get('/specialities')
+          .set('X-Forwarded-For', '10.9.9.1')
+          .expect(200);
+      }
+    });
+
+    it('global rate limit only applies once THROTTLE_GLOBAL_LIMIT is set', async () => {
+      process.env.THROTTLE_GLOBAL_LIMIT = '3';
+      prismaMock.speciality.findMany.mockResolvedValue([]);
+      prismaMock.speciality.count.mockResolvedValue(0);
+      const get = () =>
+        request(app.getHttpServer())
+          .get('/specialities')
+          .set('X-Forwarded-For', '10.9.9.2');
+      for (let i = 0; i < 3; i++) await get().expect(200);
+      await get().expect(429);
+    });
+
+    it('PATIENT and MEDECIN tokens still pass the JWT guard', async () => {
+      for (const userType of [UserType.PATIENT, UserType.MEDECIN]) {
+        const res = await request(app.getHttpServer())
+          .patch('/auth/change-password')
+          .set('Authorization', bearer(userType))
+          .send({ oldPassword: 'secret123', newPassword: 'newsecret123' });
+        expect(res.status).not.toBe(401);
+      }
     });
   });
 

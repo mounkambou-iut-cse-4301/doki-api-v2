@@ -51,4 +51,13 @@ describe('VideosController', () => {
     await controller.update(1, {} as any);
     expect(svc.update).toHaveBeenCalledWith(1, {} as any);
   });
+
+  it('keeps POST/PATCH /videos open (the médecin app may create videos)', () => {
+    for (const handler of [
+      VideosController.prototype.create,
+      VideosController.prototype.update,
+    ]) {
+      expect(Reflect.getMetadata('__guards__', handler)).toBeUndefined();
+    }
+  });
 });

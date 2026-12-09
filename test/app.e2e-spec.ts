@@ -92,6 +92,11 @@ const prismaMock = {
   role: { findMany: jest.fn(), findUnique: jest.fn(), findFirst: jest.fn() },
   permission: { findMany: jest.fn() },
   candidature: { findUnique: jest.fn(), delete: jest.fn() },
+  groupePackage: {
+    findUnique: jest.fn(),
+    findMany: jest.fn(),
+    count: jest.fn(),
+  },
   $transaction: jest.fn((arg: any) => {
     if (typeof arg === 'function') return arg(prismaMock);
     return Promise.all(arg);
@@ -1034,6 +1039,66 @@ describe('Doki API (integration)', () => {
         }
       },
     );
+  });
+
+  describe('packages (catalogue global)', () => {
+    const staffRoutes = [
+      ['patch', '/api/v1/packages/4'],
+      ['delete', '/api/v1/packages/4'],
+      ['post', '/api/v1/packages/4/activate'],
+      ['post', '/api/v1/packages/4/deactivate'],
+    ] as const;
+
+    it('POST /api/v1/packages is admin-only (403 for a hospital or a médecin)', async () => {
+      for (const type of [
+        UserType.HOPITAL,
+        UserType.MEDECIN,
+        UserType.PATIENT,
+      ]) {
+        await request(app.getHttpServer())
+          .post('/api/v1/packages')
+          .set('Authorization', bearer(type))
+          .send({})
+          .expect(403);
+      }
+    });
+
+    it.each(staffRoutes)(
+      '%s %s is refused to a médecin or a patient (403)',
+      async (method, path) => {
+        for (const type of [UserType.MEDECIN, UserType.PATIENT]) {
+          await request(app.getHttpServer())
+            [method](path)
+            .set('Authorization', bearer(type))
+            .send({})
+            .expect(403);
+        }
+        expect(prismaMock.groupePackage.findUnique).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(staffRoutes)(
+      '%s %s lets a hospital and an admin through',
+      async (method, path) => {
+        prismaMock.groupePackage.findUnique.mockResolvedValue(null);
+        for (const type of [UserType.HOPITAL, UserType.ADMIN]) {
+          const res = await request(app.getHttpServer())
+            [method](path)
+            .set('Authorization', bearer(type))
+            .send({});
+          expect([401, 403]).not.toContain(res.status);
+        }
+      },
+    );
+
+    it('GET /api/v1/packages stays open to the patient app', async () => {
+      prismaMock.groupePackage.findMany.mockResolvedValue([]);
+      prismaMock.groupePackage.count.mockResolvedValue(0);
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/packages')
+        .set('Authorization', bearer(UserType.PATIENT));
+      expect([401, 403]).not.toContain(res.status);
+    });
   });
 
   describe('guarded routes', () => {

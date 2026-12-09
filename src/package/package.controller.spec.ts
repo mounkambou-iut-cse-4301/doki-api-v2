@@ -1,6 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { PackageController } from './package.controller';
 import { PackageService } from './package.service';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
+import { RolesGuard } from 'src/auth/guards/roles.guard';
 
 describe('PackageController', () => {
   let controller: PackageController;
@@ -11,7 +14,14 @@ describe('PackageController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PackageController],
       providers: [{ provide: PackageService, useValue: svc }],
-    }).compile();
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(ActiveAndVerifiedGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     controller = module.get(PackageController);
   });
 

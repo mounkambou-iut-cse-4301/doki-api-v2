@@ -1,9 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import * as request from 'supertest';
 import { App } from 'supertest/types';
 import * as bcrypt from 'bcryptjs';
 import { AppModule } from './../src/app.module';
+import { setupApp } from './../src/app.setup';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { UserType } from 'generated/prisma';
 
@@ -47,14 +48,7 @@ describe('Doki API (integration)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
-    app.useGlobalPipes(
-      new ValidationPipe({
-        transform: true,
-        whitelist: true,
-        forbidNonWhitelisted: false,
-        transformOptions: { enableImplicitConversion: true },
-      }),
-    );
+    setupApp(app);
     await app.init();
   });
 
@@ -208,6 +202,72 @@ describe('Doki API (integration)', () => {
       expect(res.body.user).not.toHaveProperty('password');
       expect(res.body.roles).toEqual([]);
     });
+  });
+
+  describe('Swagger /api-docs (HTTP Basic)', () => {
+    const user = 'doc-user-test';
+    const pass = 'doc-pass-test';
+    const saved = {
+      user: process.env.SWAGGER_USERNAME,
+      pass: process.env.SWAGGER_PASSWORD,
+    };
+
+    const restore = (key: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    };
+
+    beforeEach(() => {
+      process.env.SWAGGER_USERNAME = user;
+      process.env.SWAGGER_PASSWORD = pass;
+    });
+
+    afterAll(() => {
+      restore('SWAGGER_USERNAME', saved.user);
+      restore('SWAGGER_PASSWORD', saved.pass);
+    });
+
+    it.each(['/api-docs', '/api-docs-json'])(
+      'returns 401 on %s without credentials',
+      async (path) => {
+        const res = await request(app.getHttpServer()).get(path).expect(401);
+        expect(res.headers['www-authenticate']).toContain('Basic');
+        expect(res.body).toEqual({
+          message: 'Identifiants requis pour la documentation.',
+          messageE: 'Credentials required for the documentation.',
+        });
+      },
+    );
+
+    it('returns 401 with wrong credentials', async () => {
+      await request(app.getHttpServer())
+        .get('/api-docs-json')
+        .auth(user, 'wrong-password')
+        .expect(401);
+    });
+
+    it('returns 200 with the right credentials', async () => {
+      const res = await request(app.getHttpServer())
+        .get('/api-docs-json')
+        .auth(user, pass)
+        .expect(200);
+      expect(res.body).toHaveProperty('openapi');
+    });
+
+    it.each(['SWAGGER_USERNAME', 'SWAGGER_PASSWORD'])(
+      'returns 503 when %s is missing, even with credentials',
+      async (key) => {
+        delete process.env[key];
+        const res = await request(app.getHttpServer())
+          .get('/api-docs')
+          .auth(user, pass)
+          .expect(503);
+        expect(res.body).toEqual({
+          message: 'Documentation indisponible.',
+          messageE: 'Documentation unavailable.',
+        });
+      },
+    );
   });
 
   describe('guarded routes', () => {

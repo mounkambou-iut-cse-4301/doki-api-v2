@@ -3,8 +3,7 @@
 // src/main.ts
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { setupApp } from './app.setup';
 import * as bodyParser from 'body-parser';
 
 async function bootstrap() {
@@ -39,37 +38,8 @@ async function bootstrap() {
     optionsSuccessStatus: 204,
   });
 
-  // Validation globale
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      whitelist: true,
-      forbidNonWhitelisted: false,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
-
-  // --- Swagger ---
-  const config = new DocumentBuilder()
-    .setTitle('DOKITA API VERSION 2')
-    .setDescription('API de gestion de DOKITA')
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        in: 'header',
-        name: 'Authorization',
-      },
-      'JWT-auth',
-    )
-    .build();
-
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api-docs', app, document, {
-    swaggerOptions: { persistAuthorization: true },
-  });
+  // Validation globale + Swagger protégé (voir src/app.setup.ts)
+  setupApp(app);
 
   // --- Body parser (si tu veux augmenter la limite) ---
   app.use(bodyParser.json({ limit: '50mb' }));

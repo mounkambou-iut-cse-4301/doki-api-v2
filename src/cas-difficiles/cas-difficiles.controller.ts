@@ -1,3 +1,4 @@
+import { Authenticated } from 'src/auth/decorators/authenticated.decorator';
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CasDifficilesService } from './cas-difficiles.service';
@@ -9,6 +10,8 @@ import { SendCasMessageDto } from './dto/send-cas-message.dto';
 import { MarkCasReadDto } from './dto/mark-cas-read.dto';
 
 @ApiTags('cas-difficiles')
+// JWT obligatoire, compte bloqué refusé (403)
+@Authenticated()
 @Controller('cas-difficiles')
 export class CasDifficilesController {
   constructor(private readonly svc: CasDifficilesService) {}

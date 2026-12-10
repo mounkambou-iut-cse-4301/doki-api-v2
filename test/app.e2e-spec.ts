@@ -431,6 +431,7 @@ describe('Doki API (integration)', () => {
       '/messageries/conversations',
       '/protocoles-ordonance',
       '/videos',
+      '/cas-difficiles',
     ])('documents 401 and the blocked-account 403 on %s', async (path) => {
       const res = await request(app.getHttpServer())
         .get('/api-docs-json')
@@ -824,7 +825,6 @@ describe('Doki API (integration)', () => {
     // Routes appelées sans preuve qu'un token est envoyé : elles restent ouvertes
     // tant que logs/route-audit ne montre pas le contraire (voir AGENTS.md).
     it.each([
-      ['get', '/cas-difficiles'],
       ['get', '/stats/medecin/1'],
       ['get', '/specialities'],
       ['get', '/categories'],
@@ -1350,6 +1350,12 @@ describe('Doki API (integration)', () => {
       ['get', '/videos'],
       ['get', '/videos/1'],
       ['patch', '/videos/1'],
+      ['post', '/cas-difficiles'],
+      ['get', '/cas-difficiles'],
+      ['post', '/cas-difficiles/1/messages'],
+      ['get', '/cas-difficiles/1/messages'],
+      ['patch', '/cas-difficiles/1/read'],
+      ['get', '/cas-difficiles/1/unread-count'],
     ] as const;
 
     it.each(protectedRoutes)(
@@ -1390,7 +1396,12 @@ describe('Doki API (integration)', () => {
             [method](path)
             .set('Authorization', bearer(type))
             .send({});
-          expect([401, 403]).not.toContain(res.status);
+          // ni 401 ni « compte bloqué » ; un 403 métier éventuel reste possible
+          expect(res.status).not.toBe(401);
+          expect(res.body).not.toEqual({
+            message: 'Votre compte est bloqué.',
+            messageE: 'Your account is blocked.',
+          });
         }
       },
     );

@@ -432,6 +432,7 @@ describe('Doki API (integration)', () => {
       '/protocoles-ordonance',
       '/videos',
       '/cas-difficiles',
+      '/stats/medecin/{id}',
     ])('documents 401 and the blocked-account 403 on %s', async (path) => {
       const res = await request(app.getHttpServer())
         .get('/api-docs-json')
@@ -825,7 +826,6 @@ describe('Doki API (integration)', () => {
     // Routes appelées sans preuve qu'un token est envoyé : elles restent ouvertes
     // tant que logs/route-audit ne montre pas le contraire (voir AGENTS.md).
     it.each([
-      ['get', '/stats/medecin/1'],
       ['get', '/specialities'],
       ['get', '/categories'],
     ] as const)(
@@ -1356,6 +1356,7 @@ describe('Doki API (integration)', () => {
       ['get', '/cas-difficiles/1/messages'],
       ['patch', '/cas-difficiles/1/read'],
       ['get', '/cas-difficiles/1/unread-count'],
+      ['get', '/stats/medecin/1'],
     ] as const;
 
     it.each(protectedRoutes)(

@@ -1409,6 +1409,25 @@ describe('Doki API (integration)', () => {
   });
 
   describe('guarded routes', () => {
+    it.each([
+      ['get', '/fiches'],
+      ['get', '/fiches/1'],
+      ['patch', '/fiches/1'],
+      ['delete', '/fiches/1'],
+      ['post', '/fiches/1/responses'],
+      ['get', '/fiches/1/responses'],
+      ['get', '/fiches/1/responses/1'],
+      ['get', '/formations-continues'],
+      ['get', '/formations-continues/1'],
+      ['post', '/formations-continues'],
+      ['patch', '/formations-continues/1'],
+    ] as const)(
+      '%s %s rejects a request without a JWT (401)',
+      async (method, path) => {
+        await request(app.getHttpServer())[method](path).send({}).expect(401);
+      },
+    );
+
     it('rejects PATCH /auth/change-password without a JWT (401)', async () => {
       await request(app.getHttpServer())
         .patch('/auth/change-password')

@@ -8,6 +8,14 @@ import type { NextFunction, Request, Response } from 'express';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { routeAuditMiddleware } from './observability/route-audit';
+import {
+  corsOriginCallback,
+  isCorsOriginAllowed,
+  logCorsConfiguration,
+} from './security/cors';
+
+// Réexporté pour les appels existants
+export { isCorsOriginAllowed };
 
 export const SWAGGER_PATH = 'api-docs';
 
@@ -58,24 +66,6 @@ export function swaggerBasicAuth(
   });
 }
 
-/**
- * Origines navigateur autorisées (CORS_ORIGINS, liste séparée par des virgules).
- * - requête sans Origin (applis mobiles, serveur à serveur) : toujours acceptée ;
- * - CORS_ORIGINS absent : comportement historique conservé (toute origine reflétée).
- */
-export function isCorsOriginAllowed(
-  origin: string | undefined,
-  allowList = process.env.CORS_ORIGINS,
-): boolean {
-  if (!origin) return true;
-  const allowed = (allowList ?? '')
-    .split(',')
-    .map((o) => o.trim().replace(/\/$/, ''))
-    .filter(Boolean);
-  if (allowed.length === 0) return true;
-  return allowed.includes(origin.replace(/\/$/, ''));
-}
-
 export function setupApp(app: INestApplication): void {
   // Derrière nginx : l'IP réelle (rate limiting) vient de X-Forwarded-For.
   // Défaut "loopback" : on ne fait confiance qu'à un proxy sur la même machine.
@@ -93,11 +83,9 @@ export function setupApp(app: INestApplication): void {
     }),
   );
 
+  logCorsConfiguration();
   app.enableCors({
-    origin: (
-      origin: string | undefined,
-      callback: (err: Error | null, allow?: boolean) => void,
-    ) => callback(null, isCorsOriginAllowed(origin)),
+    origin: corsOriginCallback,
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
     exposedHeaders: ['Content-Disposition'],

@@ -430,6 +430,7 @@ describe('Doki API (integration)', () => {
       '/suivis',
       '/messageries/conversations',
       '/protocoles-ordonance',
+      '/videos',
     ])('documents 401 and the blocked-account 403 on %s', async (path) => {
       const res = await request(app.getHttpServer())
         .get('/api-docs-json')
@@ -827,7 +828,6 @@ describe('Doki API (integration)', () => {
       ['get', '/stats/medecin/1'],
       ['get', '/specialities'],
       ['get', '/categories'],
-      ['get', '/videos'],
     ] as const)(
       '%s %s is not blocked by auth (no token)',
       async (method, path) => {
@@ -1346,6 +1346,10 @@ describe('Doki API (integration)', () => {
       ['get', '/protocoles-ordonance'],
       ['get', '/protocoles-ordonance/1'],
       ['patch', '/protocoles-ordonance/1'],
+      ['post', '/videos'],
+      ['get', '/videos'],
+      ['get', '/videos/1'],
+      ['patch', '/videos/1'],
     ] as const;
 
     it.each(protectedRoutes)(

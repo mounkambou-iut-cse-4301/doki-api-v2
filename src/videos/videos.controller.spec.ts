@@ -1,6 +1,7 @@
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 import { RolesGuard } from 'src/auth/guards/roles.guard';
+import { NotBlockedGuard } from 'src/auth/guards/not-blocked.guard';
 import { Test, TestingModule } from '@nestjs/testing';
 import { VideosController } from './videos.controller';
 import { VideosService } from './videos.service';
@@ -22,6 +23,8 @@ describe('VideosController', () => {
     })
       // Guards testés en e2e (test/app.e2e-spec.ts) ; ici on teste la délégation
       .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(NotBlockedGuard)
       .useValue({ canActivate: () => true })
       .overrideGuard(ActiveAndVerifiedGuard)
       .useValue({ canActivate: () => true })

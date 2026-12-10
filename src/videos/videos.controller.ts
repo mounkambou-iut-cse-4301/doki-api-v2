@@ -1,3 +1,4 @@
+import { Authenticated } from 'src/auth/decorators/authenticated.decorator';
 import { Controller, Post, Patch, Get, Body, Param, ParseIntPipe, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiParam, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { VideosService } from './videos.service';
@@ -8,7 +9,8 @@ import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { ActiveAndVerifiedGuard } from 'src/auth/guards/active-verified.guard';
 
  @ApiBearerAuth('JWT-auth')
-  // @UseGuards(JwtAuthGuard, ActiveAndVerifiedGuard)
+// JWT obligatoire, compte bloqué refusé (403)
+@Authenticated()
 @ApiTags('videos')
 @Controller('videos')
 export class VideosController {

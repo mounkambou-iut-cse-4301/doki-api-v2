@@ -1,0 +1,31 @@
+services:
+  api:
+    build: .
+    # Tag = commit git (TAG=$(git rev-parse --short HEAD)) : les anciennes images restent pour un rollback
+    image: doki-api:${TAG:-latest}
+    container_name: doki-api
+    # Le conteneur partage le réseau du VPS :
+    # - la MySQL de l'hôte se joint par localhost:3306 (DATABASE_URL inchangée)
+    # - l'API n'écoute que sur 127.0.0.1:3002 (HOST) : invisible depuis Internet même sans ufw ;
+    #   Nginx y accède par 127.0.0.1:3002
+    network_mode: host
+    env_file: .env
+    environment:
+      PORT: 3002
+      HOST: 127.0.0.1
+      # Nginx de l'hôte se connecte depuis 127.0.0.1 : on lui fait confiance pour lire
+      # l'IP réelle (rate limiting des utilisateurs web et mobile).
+      TRUST_PROXY: "loopback"
+      # Applique les migrations Prisma (migrate deploy) à chaque démarrage du conteneur
+      RUN_MIGRATIONS: "true"
+    volumes:
+      - api-logs:/app/logs
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  api-logs:

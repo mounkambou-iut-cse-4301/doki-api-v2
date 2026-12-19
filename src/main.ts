@@ -21,6 +21,10 @@ async function bootstrap() {
   app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
   // Démarrage serveur
-  await app.listen(Number(process.env.PORT) || 3007, '0.0.0.0');
+  // HOST=127.0.0.1 en prod (Docker en mode host) : seul le Nginx de la machine peut joindre l'API
+  await app.listen(
+    Number(process.env.PORT) || 3007,
+    process.env.HOST || '0.0.0.0',
+  );
 }
 bootstrap();

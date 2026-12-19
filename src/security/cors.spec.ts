@@ -26,7 +26,7 @@ describe('CORS_ORIGINS', () => {
     ['https://localhost:5174', 'scheme differs'],
     ['http://127.0.0.1:5174', 'host differs'],
     ['http://localhost:5175', 'port differs'],
-    ['https://admin.dokiita.com', 'other domain'],
+    ['https://admin.example.com', 'other domain'],
   ])('refuses when the list is %j (%s)', (value) => {
     expect(isCorsOriginAllowed(front, value)).toBe(false);
   });
@@ -38,7 +38,7 @@ describe('CORS_ORIGINS', () => {
   });
 
   it('always accepts requests without Origin (mobile apps)', () => {
-    expect(isCorsOriginAllowed(undefined, 'https://admin.dokiita.com')).toBe(
+    expect(isCorsOriginAllowed(undefined, 'https://admin.example.com')).toBe(
       true,
     );
   });

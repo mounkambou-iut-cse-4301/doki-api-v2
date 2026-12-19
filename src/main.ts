@@ -26,6 +26,8 @@ async function bootstrap() {
   //   Number(process.env.PORT) || 3007,
   //   process.env.HOST || '0.0.0.0',
   // );
-  await app.listen(process.env.PORT ?? 3002, '127.0.0.1');
+const port = Number(process.env.PORT ?? 3007);
+const host = process.env.HOST ?? '0.0.0.0';
+await app.listen(port, host);
 }
 bootstrap();

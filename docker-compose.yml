@@ -17,7 +17,7 @@ services:
       # l'IP réelle (rate limiting des utilisateurs web et mobile).
       TRUST_PROXY: "loopback"
       # Applique les migrations Prisma (migrate deploy) à chaque démarrage du conteneur
-      RUN_MIGRATIONS: "true"
+      RUN_MIGRATIONS: "false"
     volumes:
       - api-logs:/app/logs
     restart: unless-stopped
